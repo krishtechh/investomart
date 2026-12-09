@@ -52,7 +52,7 @@ return new class extends Migration
                     $lines[] = $l;
                 }
 
-                $cleanSql = "CREATE TABLE IF NOT EXISTS `{$tableName}` (\n  " . implode(",\n  ", $lines) . "\n);";
+                $cleanSql = "CREATE TABLE IF NOT EXISTS `{$tableName}` (\n  ".implode(",\n  ", $lines)."\n);";
                 DB::statement($cleanSql);
             }
         } elseif ($driver === 'mysql') {
@@ -76,4 +76,3 @@ return new class extends Migration
         // Keep tables to preserve data
     }
 };
-

@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Text, TouchableOpacity, View } from 'react-native';
 import { Bath, BedDouble, Heart, MapPin, Maximize, ShieldCheck } from 'lucide-react-native';
 
 import { Property } from '../../../types';
+
+const FALLBACK_IMAGE =
+  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80';
 
 interface PropertyCardProps {
   property: Property;
@@ -19,6 +22,8 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
   isFavorite = false,
   variant = 'grid',
 }) => {
+  const [imageError, setImageError] = useState(false);
+
   const hasBhk = property.bhk != null && property.bhk > 0;
   const hasBaths = property.bathrooms != null && property.bathrooms > 0;
   const hasArea = property.areaSqft != null && property.areaSqft > 0;
@@ -32,9 +37,18 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
 
   const priceText = property.priceDisplay
     ? property.priceDisplay
-    : property.listingType === 'Rent'
+    : property.rent > 0
     ? `₹${property.rent.toLocaleString('en-IN')}`
-    : `₹${property.rent.toLocaleString('en-IN')}`;
+    : '';
+
+  const bhkText = property.bedroomsLabel
+    ? property.bedroomsLabel.toLowerCase().includes('bhk')
+      ? property.bedroomsLabel
+      : `${property.bedroomsLabel} BHK`
+    : `${property.bhk} BHK`;
+
+  const areaUnitLabel = property.areaUnit || 'sq.ft';
+  const imageSource = { uri: imageError || !property.imageUrl ? FALLBACK_IMAGE : property.imageUrl };
 
   const renderSpecs = () => {
     if (!hasAnySpecs) return null;
@@ -43,7 +57,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
         {hasBhk && (
           <View className="flex-row items-center mr-3">
             <BedDouble size={13} color="#111827" />
-            <Text className="ml-1 text-[11px] text-slate-600 font-medium">{property.bhk} BHK</Text>
+            <Text className="ml-1 text-[11px] text-slate-600 font-medium">{bhkText}</Text>
           </View>
         )}
         {hasBaths && (
@@ -56,7 +70,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           <View className="flex-row items-center">
             <Maximize size={12} color="#111827" />
             <Text className="ml-1 text-[11px] text-slate-600 font-medium">
-              {property.areaSqft!.toLocaleString('en-IN')} sq.ft
+              {property.areaSqft!.toLocaleString('en-IN')} {areaUnitLabel}
             </Text>
           </View>
         )}
@@ -103,7 +117,8 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       >
         <View className="relative">
           <Image
-            source={{ uri: property.imageUrl }}
+            source={imageSource}
+            onError={() => setImageError(true)}
             className="w-36 h-32 rounded-xl bg-slate-100"
             resizeMode="cover"
           />
@@ -142,12 +157,14 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
               </View>
             ) : null}
 
-            <Text className="text-base font-black text-slate-950 mt-1.5">
-              {priceText}
-              {!property.priceDisplay && property.listingType === 'Rent' && (
-                <Text className="text-xs font-normal text-slate-500"> /month</Text>
-              )}
-            </Text>
+            {priceText ? (
+              <Text className="text-base font-black text-slate-950 mt-1.5">
+                {priceText}
+                {!property.priceDisplay && property.listingType === 'Rent' && (
+                  <Text className="text-xs font-normal text-slate-500"> /month</Text>
+                )}
+              </Text>
+            ) : null}
 
             {renderSpecs()}
           </View>
@@ -166,7 +183,12 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       className="w-56 mr-3 overflow-hidden rounded-2xl bg-white border border-slate-100 shadow-xs"
     >
       <View className="relative">
-        <Image source={{ uri: property.imageUrl }} className="w-full h-32 bg-slate-100" resizeMode="cover" />
+        <Image
+          source={imageSource}
+          onError={() => setImageError(true)}
+          className="w-full h-32 bg-slate-100"
+          resizeMode="cover"
+        />
         {property.listingType && (
           <View className="absolute bottom-2 left-2 bg-white/95 px-2 py-0.5 rounded-full shadow-2xs">
             <Text className="text-[10px] font-bold text-slate-950">
@@ -202,12 +224,14 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           </View>
         ) : null}
 
-        <Text className="text-base font-black text-slate-950 mt-1.5">
-          {priceText}
-          {!property.priceDisplay && property.listingType === 'Rent' && (
-            <Text className="text-xs font-normal text-slate-500"> /month</Text>
-          )}
-        </Text>
+        {priceText ? (
+          <Text className="text-base font-black text-slate-950 mt-1.5">
+            {priceText}
+            {!property.priceDisplay && property.listingType === 'Rent' && (
+              <Text className="text-xs font-normal text-slate-500"> /month</Text>
+            )}
+          </Text>
+        ) : null}
 
         {renderSpecs()}
         {renderBadges()}

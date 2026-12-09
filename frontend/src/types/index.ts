@@ -11,9 +11,17 @@ export interface User {
   companyName?: string;
 }
 
-export type PropertyType = 'Apartment' | 'Villa' | 'Independent House' | 'Studio Apartment' | 'Penthouse' | 'Commercial' | 'Plot/Land';
+export type PropertyType =
+  | 'Apartment'
+  | 'Villa'
+  | 'Independent House'
+  | 'Studio Apartment'
+  | 'Penthouse'
+  | 'Commercial'
+  | 'Plot/Land'
+  | (string & {});
 export type ListingType = 'Rent' | 'Sale';
-export type FurnishingType = 'Fully Furnished' | 'Semi-Furnished' | 'Unfurnished';
+export type FurnishingType = 'Fully Furnished' | 'Semi-Furnished' | 'Unfurnished' | (string & {});
 export type PropertyStatus = 'ACTIVE' | 'PAUSED' | 'RENTED' | 'EXPIRED' | 'PLAN_HOLD' | 'PENDING' | 'DRAFT' | 'REJECTED' | 'ARCHIVED';
 
 export interface Property {
@@ -27,14 +35,19 @@ export interface Property {
   builderName?: string;
   builderPhone?: string;
   builderVerified?: boolean;
+  builderType?: string;
+  developerName?: string;
+  builderOverview?: string;
   type: PropertyType;
   listingType?: ListingType;
   bhk?: number;
+  bedroomsLabel?: string;
   bathrooms?: number;
   rent: number; // Monthly rent or sale price in ₹
   priceDisplay?: string;
   deposit?: number; // Security deposit in ₹
   areaSqft?: number;
+  areaUnit?: string;
   furnishing?: FurnishingType;
   city: string;
   location: string;
@@ -44,11 +57,13 @@ export interface Property {
   imageUrl: string;
   additionalImages?: string[];
   hasVideo?: boolean;
+  videoUrl?: string;
   status: PropertyStatus;
   postedDate?: string;
   viewsCount?: number;
   likesCount?: number;
   inquiriesCount?: number;
+  extraDetails?: Record<string, string>;
 }
 
 export type InquiryStatus = 'NEW' | 'SITE_VISIT' | 'CONTACTED' | 'INTERESTED' | 'ACCEPTED';

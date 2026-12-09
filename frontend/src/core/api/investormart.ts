@@ -16,11 +16,13 @@ export interface ApiListing {
   type: string;
   listing_type?: string | null;
   bhk?: number | null;
+  bedrooms_label?: string | null;
   bathrooms?: number | null;
   price: number;
   price_display?: string | null;
   deposit?: number | null;
   area_sqft?: number | null;
+  area_unit?: string | null;
   furnishing?: string | null;
   city: string;
   location: string;
@@ -83,6 +85,24 @@ export function mapAccount(account: StoredSession['account']): User {
 export function mapListing(listing: ApiListing): Property {
   const type = listing.type as Property['type'];
   const furnishing = listing.furnishing ? (listing.furnishing as Property['furnishing']) : undefined;
+  const rawDetails = listing.details && typeof listing.details === 'object' ? listing.details : {};
+  const detailKeysToHide = new Set(['has_video', 'video_url', 'builder_name', 'builder_overview', 'legacy_project_id']);
+  const extraDetails: Record<string, string> = {};
+  for (const [key, val] of Object.entries(rawDetails)) {
+    if (!detailKeysToHide.has(key) && val !== null && val !== undefined && String(val).trim() !== '') {
+      extraDetails[key] = String(val).trim();
+    }
+  }
+  const videoUrl = typeof rawDetails['video_url'] === 'string' && rawDetails['video_url'].trim() !== ''
+    ? rawDetails['video_url'].trim()
+    : undefined;
+  const developerName = typeof rawDetails['builder_name'] === 'string' && rawDetails['builder_name'].trim() !== ''
+    ? rawDetails['builder_name'].trim()
+    : undefined;
+  const builderOverview = typeof rawDetails['builder_overview'] === 'string' && rawDetails['builder_overview'].trim() !== ''
+    ? rawDetails['builder_overview'].trim()
+    : undefined;
+
   return {
     id: listing.id,
     source: listing.source,
@@ -94,14 +114,19 @@ export function mapListing(listing: ApiListing): Property {
     builderName: listing.provider?.name || '',
     builderPhone: listing.provider?.phone || '',
     builderVerified: Boolean(listing.provider?.verified),
+    builderType: listing.provider?.type || undefined,
+    developerName,
+    builderOverview,
     type,
-    listingType: (listing.listing_type === 'Rent' || listing.listing_type === 'Sale') ? listing.listing_type : 'Rent',
+    listingType: listing.listing_type?.toLowerCase().includes('rent') ? 'Rent' : 'Sale',
     bhk: (listing.bhk != null && listing.bhk > 0) ? listing.bhk : undefined,
+    bedroomsLabel: listing.bedrooms_label || undefined,
     bathrooms: (listing.bathrooms != null && listing.bathrooms > 0) ? listing.bathrooms : undefined,
     rent: listing.price || 0,
     priceDisplay: listing.price_display || undefined,
     deposit: (listing.deposit != null && listing.deposit > 0) ? listing.deposit : undefined,
     areaSqft: (listing.area_sqft != null && listing.area_sqft > 0) ? listing.area_sqft : undefined,
+    areaUnit: listing.area_unit || undefined,
     furnishing,
     city: listing.city || '',
     location: listing.location || '',
@@ -110,11 +135,13 @@ export function mapListing(listing: ApiListing): Property {
     amenities: Array.isArray(listing.amenities) ? listing.amenities : [],
     imageUrl: listing.image_url || fallbackImage,
     additionalImages: (listing.images || []).filter((image) => image !== listing.image_url),
-    hasVideo: Boolean(listing.details && (listing.details['has_video'] || listing.details['video_url'])),
+    hasVideo: Boolean(rawDetails['has_video'] || videoUrl),
+    videoUrl,
     status: listing.status as Property['status'],
     postedDate: listing.posted_at || '',
     viewsCount: listing.views_count || 0,
     inquiriesCount: listing.inquiries_count || 0,
+    extraDetails: Object.keys(extraDetails).length > 0 ? extraDetails : undefined,
   };
 }
 
@@ -138,8 +165,17 @@ export function mapInquiry(inquiry: ApiInquiry): Inquiry {
   };
 }
 
-export async function requestOtp(phone: string): Promise<{ challenge_id: string; development_otp?: string }> {
-  const response = await apiRequest<{ challenge_id: string; development_otp?: string }>('auth/otp/request', { method: 'POST', body: { phone } });
+export interface OtpChallenge {
+  challenge_id: string;
+  expires_at: string;
+  resend_after_seconds: number;
+}
+
+export async function requestOtp(phone: string, countryCode = '+91'): Promise<OtpChallenge> {
+  const response = await apiRequest<OtpChallenge>('auth/otp/request', {
+    method: 'POST',
+    body: { phone, country_code: countryCode },
+  });
   return response.data;
 }
 
@@ -156,8 +192,26 @@ export async function updateMyProfile(token: string, updates: ProfileUpdate): Pr
 }
 
 export async function fetchListings(query = ''): Promise<Property[]> {
-  const response = await apiRequest<ApiListing[]>(`listings${query ? `?${query}` : ''}`);
-  return response.data.map(mapListing);
+  const all: ApiListing[] = [];
+  let page = 1;
+  let lastPage = 1;
+
+  do {
+    const params = new URLSearchParams(query);
+    if (!params.has('per_page')) params.set('per_page', '200');
+    params.set('page', String(page));
+
+    const response = await apiRequest<ApiListing[]>(`listings?${params.toString()}`);
+    all.push(...response.data);
+
+    const pagination = response.meta?.pagination as
+      | { last_page?: number; lastPage?: number }
+      | undefined;
+    lastPage = pagination?.last_page ?? pagination?.lastPage ?? 1;
+    page += 1;
+  } while (page <= lastPage);
+
+  return all.map(mapListing);
 }
 
 export async function fetchFavorites(token: string): Promise<Property[]> {

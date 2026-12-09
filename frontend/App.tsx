@@ -378,8 +378,20 @@ export default function App() {
             // verification. Apply registration data only in that case, so an
             // existing user cannot accidentally overwrite their saved role.
             if (signupDetails && nextSession.account.requires_role_selection) {
-              const account = await updateMyProfile(nextSession.accessToken, signupDetails);
-              resolvedSession = { ...nextSession, account };
+              try {
+                const account = await updateMyProfile(nextSession.accessToken, signupDetails);
+                resolvedSession = { ...nextSession, account };
+              } catch {
+                // OTP verification has already succeeded. Preserve the session
+                // instead of making the user repeat a successful OTP flow if
+                // the non-critical profile update is temporarily unavailable.
+                await saveSession(nextSession);
+                setSession(nextSession);
+                setCurrentUser(mapAccount(nextSession.account));
+                setOnboardingStage('role_select');
+                Alert.alert('Account verified', 'Your phone number is verified. Please finish selecting your account type; you can add profile details later.');
+                return;
+              }
             } else if (signupDetails) {
               Alert.alert('Account already exists', 'You have been signed in with your saved InvestorMart account type.');
             }

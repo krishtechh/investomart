@@ -17,7 +17,7 @@ class CatalogueService
     /** @return LengthAwarePaginator<int, array<string, mixed>> */
     public function publicPage(Request $request): LengthAwarePaginator
     {
-        $perPage = min(max((int) $request->integer('per_page', 20), 1), 50);
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 200);
         $page = max($request->integer('page', 1), 1);
         $native = $this->nativePublicQuery($request)->with(['provider', 'media'])->get()->map(
             fn (Listing $listing): array => $this->presenter->native($listing),
@@ -46,7 +46,7 @@ class CatalogueService
         }
 
         if ($source === 'legacy_property') {
-            $property = DB::table('property')->where('pro_id', $id)->where('is_delete', 0)->where('status', 1)->first();
+            $property = $this->baseLegacyQuery()->where('p.pro_id', $id)->first();
 
             return $property === null ? null : $this->presenter->legacy($property);
         }
@@ -107,9 +107,9 @@ class CatalogueService
         return $query->latest();
     }
 
-    private function legacyQuery(Request $request): Builder
+    private function baseLegacyQuery(): Builder
     {
-        $query = DB::table('property as p')
+        return DB::table('property as p')
             ->leftJoin('city as c', 'p.pro_city', '=', 'c.id')
             ->leftJoin('localities as l', 'p.por_location', '=', 'l.lid')
             ->leftJoin('property_cat as pc', 'p.pro_cat', '=', 'pc.id')
@@ -117,6 +117,11 @@ class CatalogueService
             ->select(['p.*', 'c.city as resolved_city', 'l.lname as resolved_location', 'pc.name as resolved_property_type', 'pf.name as resolved_listing_type'])
             ->where('p.is_delete', 0)
             ->where('p.status', 1);
+    }
+
+    private function legacyQuery(Request $request): Builder
+    {
+        $query = $this->baseLegacyQuery();
         $search = trim((string) $request->input('search'));
 
         if ($search !== '') {
@@ -128,7 +133,7 @@ class CatalogueService
 
         $this->applyLegacyStringFilter($query, 'city', 'c.city', $request);
         $this->applyLegacyStringFilter($query, 'property_type', 'pc.name', $request);
-        $this->applyLegacyStringFilter($query, 'furnishing', 'p.furnishing', $request);
+        $this->applyLegacyStringFilter($query, 'furnishing', 'p.pro_ptype', $request);
 
         if ($request->filled('bhk')) {
             $query->where('p.por_bed', 'like', '%'.$request->input('bhk').'%');
@@ -137,10 +142,10 @@ class CatalogueService
         // The supplied production dump is MySQL 5.7 compatible, so this deliberately
         // avoids REGEXP_REPLACE, which was introduced in MySQL 8.
         if ($request->filled('min_price')) {
-            $query->whereRaw('CAST(p.por_money AS DECIMAL(14,2)) >= ?', [$request->input('min_price')]);
+            $query->whereRaw('COALESCE(NULLIF(CAST(p.por_inr AS DECIMAL(14,2)), 0), CAST(p.avg_price AS DECIMAL(14,2))) >= ?', [$request->input('min_price')]);
         }
         if ($request->filled('max_price')) {
-            $query->whereRaw('CAST(p.por_money AS DECIMAL(14,2)) <= ?', [$request->input('max_price')]);
+            $query->whereRaw('COALESCE(NULLIF(CAST(p.por_inr AS DECIMAL(14,2)), 0), CAST(p.avg_price AS DECIMAL(14,2))) <= ?', [$request->input('max_price')]);
         }
 
         return $query->orderByDesc('p.time');

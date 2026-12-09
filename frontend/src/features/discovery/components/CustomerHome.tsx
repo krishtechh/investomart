@@ -41,7 +41,8 @@ const CATEGORY_TILES = [
   { id: 'Apartment', label: 'Apartment', Icon: Building2 },
   { id: 'Villa', label: 'Villa', Icon: Home },
   { id: 'Plot', label: 'Plot', Icon: Trees },
-  { id: 'Bungalow', label: 'Bungalow', Icon: Warehouse },
+  { id: 'Bungalow', label: 'Floor/House', Icon: Warehouse },
+  { id: 'Commercial', label: 'Commercial', Icon: Building2 },
   { id: 'Studio Apartment', label: 'Studio', Icon: DoorOpen },
 ];
 
@@ -81,22 +82,33 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           [property.title, property.location, property.city, property.builderName]
             .filter((val): val is string => Boolean(val))
             .some((value) => value.toLowerCase().includes(search));
+        const typeLower = property.type.toLowerCase();
         const matchesType =
           selectedType === 'All' ||
           property.type === selectedType ||
-          (selectedType === 'Apartment' && property.type.toLowerCase().includes('apartment')) ||
-          (selectedType === 'Villa' && property.type.toLowerCase().includes('villa')) ||
-          (selectedType === 'Plot' && (property.type.toLowerCase().includes('plot') || property.type.toLowerCase().includes('land'))) ||
-          (selectedType === 'Bungalow' && (property.type.toLowerCase().includes('house') || property.type.toLowerCase().includes('bungalow'))) ||
-          (selectedType === 'Studio Apartment' && property.type.toLowerCase().includes('studio'));
+          (selectedType === 'Apartment' && typeLower.includes('apartment')) ||
+          (selectedType === 'Villa' && typeLower.includes('villa')) ||
+          (selectedType === 'Plot' && (typeLower.includes('plot') || typeLower.includes('land'))) ||
+          (selectedType === 'Bungalow' && (typeLower.includes('house') || typeLower.includes('bungalow') || typeLower.includes('floor'))) ||
+          (selectedType === 'Commercial' && typeLower.includes('commercial')) ||
+          (selectedType === 'Studio Apartment' && typeLower.includes('studio'));
 
         const matchesCityFilter =
           filters.city === 'All Cities' ||
           filters.city === 'New Delhi, India' ||
           !filters.city ||
-          property.city.toLowerCase() === filters.city.toLowerCase() ||
-          filters.city.toLowerCase().includes(property.city.toLowerCase()) ||
-          property.city.toLowerCase().includes(filters.city.toLowerCase());
+          property.city.toLowerCase() === filters.city.toLowerCase();
+
+        const filterTypeLower = filters.propertyType.toLowerCase();
+        const matchesFilterModalType =
+          filters.propertyType === 'All' ||
+          typeLower === filterTypeLower ||
+          (filterTypeLower === 'apartment' && typeLower.includes('apartment')) ||
+          (filterTypeLower === 'villa' && typeLower.includes('villa')) ||
+          (filterTypeLower === 'plot' && (typeLower.includes('plot') || typeLower.includes('land'))) ||
+          (filterTypeLower === 'bungalow' && (typeLower.includes('house') || typeLower.includes('bungalow') || typeLower.includes('floor'))) ||
+          (filterTypeLower === 'commercial' && typeLower.includes('commercial')) ||
+          (filterTypeLower === 'studio' && typeLower.includes('studio'));
 
         return (
           property.status === 'ACTIVE' &&
@@ -104,9 +116,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           (selectedCity === 'All Cities' || property.city.toLowerCase() === selectedCity.toLowerCase()) &&
           matchesType &&
           matchesCityFilter &&
-          (filters.propertyType === 'All' ||
-            property.type.toLowerCase() === filters.propertyType.toLowerCase() ||
-            (filters.propertyType === 'Studio' && property.type.toLowerCase().includes('studio'))) &&
+          matchesFilterModalType &&
           (filters.bhk === null || property.bhk === filters.bhk) &&
           (filters.minRent == null || property.rent >= filters.minRent) &&
           (filters.maxRent == null || property.rent <= filters.maxRent) &&
@@ -388,15 +398,17 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           <Sparkles size={17} color="#111827" />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
-          {['Delhi', 'Gurugram', 'Noida', 'Greater Noida'].map((city, index) => (
+          {['Greater Noida', 'Noida', 'Goa', 'All Cities'].map((city, index) => (
             <TouchableOpacity
               key={city}
-              onPress={() => setSelectedCity(city === 'Greater Noida' ? 'All Cities' : city)}
-              className="relative w-24 h-24 mr-2 overflow-hidden rounded-2xl bg-slate-200"
+              onPress={() => setSelectedCity(city)}
+              className={`relative w-24 h-24 mr-2 overflow-hidden rounded-2xl bg-slate-200 ${
+                selectedCity === city ? 'border-2 border-slate-950' : ''
+              }`}
             >
               <Image source={{ uri: cityImages[index] }} className="w-full h-full" resizeMode="cover" />
               <View className="absolute inset-x-0 bottom-0 px-2 py-2 bg-black/45">
-                <Text className="text-xs font-bold text-white">{city}</Text>
+                <Text className="text-xs font-bold text-white" numberOfLines={1}>{city}</Text>
               </View>
             </TouchableOpacity>
           ))}
