@@ -250,6 +250,7 @@ export default function App() {
               onClearFilters={() => setFilters(defaultFilters)}
               favoriteIds={favoriteIds}
               onToggleFavorite={handleFavorite}
+              onSeeAll={() => setActiveCustomerTab('explore')}
             />
           );
         case 'explore':

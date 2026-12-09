@@ -89,7 +89,7 @@ export const RentBookingModal: React.FC<RentBookingModalProps> = ({
                     <Text className="text-xs text-slate-500">{property.listingType === 'Rent' ? 'Monthly Rent:' : 'Price:'}</Text>
                     <Text className="text-sm font-bold text-slate-900">{property.priceDisplay || `₹${property.rent.toLocaleString('en-IN')}`}</Text>
                   </View>
-                  {property.listingType === 'Rent' && property.deposit > 0 && (
+                  {property.listingType === 'Rent' && property.deposit != null && property.deposit > 0 && (
                     <View className="flex-row justify-between">
                       <Text className="text-xs text-slate-500">Security Deposit:</Text>
                       <Text className="text-sm font-semibold text-slate-700">₹{property.deposit.toLocaleString('en-IN')}</Text>

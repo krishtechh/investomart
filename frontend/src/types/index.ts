@@ -21,30 +21,31 @@ export interface Property {
   source?: 'native' | 'legacy_property';
   sourceId?: string;
   readOnly?: boolean;
+  reference?: string;
   title: string;
-  builderId: string;
-  builderName: string;
-  builderPhone: string;
-  builderVerified: boolean;
+  builderId?: string;
+  builderName?: string;
+  builderPhone?: string;
+  builderVerified?: boolean;
   type: PropertyType;
   listingType?: ListingType;
-  bhk: number;
+  bhk?: number;
   bathrooms?: number;
   rent: number; // Monthly rent or sale price in ₹
   priceDisplay?: string;
-  deposit: number; // Security deposit in ₹
-  areaSqft: number;
-  furnishing: FurnishingType;
+  deposit?: number; // Security deposit in ₹
+  areaSqft?: number;
+  furnishing?: FurnishingType;
   city: string;
   location: string;
-  address: string;
-  description: string;
-  amenities: string[];
+  address?: string;
+  description?: string;
+  amenities?: string[];
   imageUrl: string;
   additionalImages?: string[];
-  hasVideo: boolean;
+  hasVideo?: boolean;
   status: PropertyStatus;
-  postedDate: string;
+  postedDate?: string;
   viewsCount?: number;
   likesCount?: number;
   inquiriesCount?: number;

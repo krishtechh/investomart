@@ -32,6 +32,7 @@ interface CustomerHomeProps {
   favoriteIds: string[];
   onToggleFavorite: (propertyId: string) => void;
   onGoBack?: () => void;
+  onSeeAll?: () => void;
   mode?: 'home' | 'results' | 'saved';
 }
 
@@ -61,6 +62,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   favoriteIds,
   onToggleFavorite,
   onGoBack,
+  onSeeAll,
   mode = 'home',
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -76,31 +78,46 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         const search = (filters.searchQuery || searchQuery).trim().toLowerCase();
         const matchesSearch =
           !search ||
-          [property.title, property.location, property.city, property.builderName].some((value) =>
-            value.toLowerCase().includes(search)
-          );
+          [property.title, property.location, property.city, property.builderName]
+            .filter((val): val is string => Boolean(val))
+            .some((value) => value.toLowerCase().includes(search));
+        const matchesType =
+          selectedType === 'All' ||
+          property.type === selectedType ||
+          (selectedType === 'Apartment' && property.type.toLowerCase().includes('apartment')) ||
+          (selectedType === 'Villa' && property.type.toLowerCase().includes('villa')) ||
+          (selectedType === 'Plot' && (property.type.toLowerCase().includes('plot') || property.type.toLowerCase().includes('land'))) ||
+          (selectedType === 'Bungalow' && (property.type.toLowerCase().includes('house') || property.type.toLowerCase().includes('bungalow'))) ||
+          (selectedType === 'Studio Apartment' && property.type.toLowerCase().includes('studio'));
+
+        const matchesCityFilter =
+          filters.city === 'All Cities' ||
+          filters.city === 'New Delhi, India' ||
+          !filters.city ||
+          property.city.toLowerCase() === filters.city.toLowerCase() ||
+          filters.city.toLowerCase().includes(property.city.toLowerCase()) ||
+          property.city.toLowerCase().includes(filters.city.toLowerCase());
+
         return (
           property.status === 'ACTIVE' &&
           matchesSearch &&
           (selectedCity === 'All Cities' || property.city.toLowerCase() === selectedCity.toLowerCase()) &&
-          (selectedType === 'All' || property.type === selectedType || (selectedType === 'Studio Apartment' && property.type.includes('Studio'))) &&
-          (filters.city === 'All Cities' ||
-            filters.city === 'New Delhi, India' ||
-            property.city.toLowerCase() === filters.city.toLowerCase() ||
-            filters.city.toLowerCase().includes(property.city.toLowerCase())) &&
+          matchesType &&
+          matchesCityFilter &&
           (filters.propertyType === 'All' ||
             property.type.toLowerCase() === filters.propertyType.toLowerCase() ||
-            (filters.propertyType === 'Studio' && property.type.includes('Studio'))) &&
+            (filters.propertyType === 'Studio' && property.type.toLowerCase().includes('studio'))) &&
           (filters.bhk === null || property.bhk === filters.bhk) &&
           (filters.minRent == null || property.rent >= filters.minRent) &&
           (filters.maxRent == null || property.rent <= filters.maxRent) &&
-          (filters.minArea == null || property.areaSqft >= filters.minArea) &&
-          (filters.maxArea == null || property.areaSqft <= filters.maxArea) &&
+          (filters.minArea == null || (property.areaSqft != null && property.areaSqft >= filters.minArea)) &&
+          (filters.maxArea == null || (property.areaSqft != null && property.areaSqft <= filters.maxArea)) &&
           (filters.furnishing === 'All' || property.furnishing === filters.furnishing) &&
           (filters.selectedAmenities.length === 0 ||
-            filters.selectedAmenities.every((item) =>
-              property.amenities.some((a) => a.toLowerCase().includes(item.toLowerCase()))
-            )) &&
+            (property.amenities != null &&
+              filters.selectedAmenities.every((item) =>
+                property.amenities!.some((a) => a.toLowerCase().includes(item.toLowerCase()))
+              ))) &&
           (!isSaved || favoriteIds.includes(property.id))
         );
       }),
@@ -344,10 +361,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       <View className="mt-6">
         <View className="px-5 flex-row justify-between items-center mb-3">
           <Text className="text-lg font-bold text-slate-950">Recommended Properties</Text>
-          <Text className="text-sm text-slate-500">See all</Text>
+          {onSeeAll && (
+            <TouchableOpacity onPress={onSeeAll} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text className="text-sm font-semibold text-slate-600">See all</Text>
+            </TouchableOpacity>
+          )}
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
-          {featured.map((property) => (
+          {visibleProperties.map((property) => (
             <PropertyCard
               key={property.id}
               property={property}

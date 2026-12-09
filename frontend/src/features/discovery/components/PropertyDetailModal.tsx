@@ -24,6 +24,7 @@ import {
   ChevronDown,
   MapPin,
   BedDouble,
+  Bath,
   Maximize,
   ShieldCheck,
   Video,
@@ -64,7 +65,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
 
   if (!property) return null;
 
-  const allImages = [property.imageUrl, ...(property.additionalImages || [])];
+  const allImages = [property.imageUrl, ...(property.additionalImages || [])].filter(Boolean);
 
   const handlePrevImage = () => {
     setActiveImageIndex((prev) => (prev > 0 ? prev - 1 : allImages.length - 1));
@@ -75,15 +76,15 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   };
 
   const handleCall = () => {
-    Alert.alert('Contact Builder', `Call ${property.builderName} at ${property.builderPhone}?`, [
+    if (!property.builderPhone) {
+      Alert.alert('Phone unavailable', 'This provider has not shared a contact phone number.');
+      return;
+    }
+    Alert.alert('Contact Provider', `Call ${property.builderName || 'provider'} at ${property.builderPhone}?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Call Now',
         onPress: async () => {
-          if (!property.builderPhone) {
-            Alert.alert('Phone unavailable', 'This provider has not shared a phone number.');
-            return;
-          }
           if (onRecordContact && !await onRecordContact(property, 'call')) return;
           await Linking.openURL(`tel:${property.builderPhone}`);
         },
@@ -92,18 +93,18 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   };
 
   const handleWhatsApp = () => {
-    Alert.alert('WhatsApp Builder', `Send a WhatsApp message to ${property.builderName}?`, [
+    if (!property.builderPhone) {
+      Alert.alert('WhatsApp unavailable', 'This provider has not shared a contact phone number.');
+      return;
+    }
+    Alert.alert('WhatsApp Provider', `Send a WhatsApp message to ${property.builderName || 'provider'}?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Open WhatsApp',
         onPress: async () => {
-          if (!property.builderPhone) {
-            Alert.alert('Phone unavailable', 'This provider has not shared a WhatsApp number.');
-            return;
-          }
           if (onRecordContact && !await onRecordContact(property, 'whatsapp')) return;
-          const phone = property.builderPhone.replace(/\D/g, '');
-          const message = encodeURIComponent(`Hello ${property.builderName}, I am interested in ${property.title} on InvestorMart.`);
+          const phone = property.builderPhone!.replace(/\D/g, '');
+          const message = encodeURIComponent(`Hello ${property.builderName || ''}, I am interested in ${property.title} on InvestorMart.`);
           await Linking.openURL(`whatsapp://send?phone=${phone}&text=${message}`);
         },
       },
@@ -117,31 +118,64 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
     );
   };
 
+  const hasBuilder = Boolean(property.builderName && property.builderName.trim() !== '');
+
   const currentBuilderProfile: BuilderProfile = {
-    id: property.builderId,
-    name: property.builderName,
+    id: property.builderId || 'bld_unknown',
+    name: property.builderName || 'Verified Partner',
     tagline: 'Building Dreams, Creating Futures',
-    verified: property.builderVerified,
-    projectsCount: '120+',
-    citiesCount: '8+',
-    customersCount: '10K+',
+    verified: Boolean(property.builderVerified),
+    projectsCount: '50+',
+    citiesCount: '5+',
+    customersCount: '2K+',
     rating: 4.8,
-    aboutText: `${property.builderName} is a trusted real estate developer known for delivering premium residential and commercial spaces across India. With a focus on quality, innovation and customer satisfaction, we create spaces that inspire a better tomorrow.`,
-    phone: property.builderPhone,
-    email: 'contact@developer.com',
+    aboutText: `${property.builderName || 'InvestorMart Partner'} is a verified real estate provider offering vetted properties with high standards of compliance and quality.`,
+    phone: property.builderPhone || '',
+    email: 'contact@investormart.in',
   };
 
-  const builderListings = allProperties.filter(
-    (p) => p.builderName.toLowerCase() === property.builderName.toLowerCase()
-  );
+  const builderListings = hasBuilder
+    ? allProperties.filter((p) => p.builderName && p.builderName.toLowerCase() === property.builderName!.toLowerCase())
+    : [];
 
   const topInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 24) : 44);
   const bottomInset = Math.max(insets.bottom, 16);
 
+  // Collect available specifications from SQL data
+  const hasBhk = property.bhk != null && property.bhk > 0;
+  const hasBathrooms = property.bathrooms != null && property.bathrooms > 0;
+  const hasArea = property.areaSqft != null && property.areaSqft > 0;
+  const hasFurnishing = Boolean(property.furnishing && property.furnishing.trim() !== '');
+  const hasDeposit = property.deposit != null && property.deposit > 0;
+  const hasType = Boolean(property.type);
+
+  const specsList = [
+    hasBhk ? { key: 'bhk', label: 'Bedrooms', value: `${property.bhk} BHK`, Icon: BedDouble } : null,
+    hasBathrooms ? { key: 'bath', label: 'Bathrooms', value: `${property.bathrooms} Baths`, Icon: Bath } : null,
+    hasArea ? { key: 'area', label: 'Area', value: `${property.areaSqft!.toLocaleString('en-IN')} sq.ft`, Icon: Maximize } : null,
+    hasFurnishing ? { key: 'furn', label: 'Furnishing', value: property.furnishing!, Icon: Layers } : null,
+    hasDeposit ? { key: 'dep', label: 'Deposit', value: `₹${property.deposit!.toLocaleString('en-IN')}`, Icon: Calendar } : null,
+    hasType ? { key: 'type', label: 'Property Type', value: property.type, Icon: Building } : null,
+  ].filter(Boolean) as { key: string; label: string; value: string; Icon: React.ComponentType<{ size: number; color: string }> }[];
+
+  const hasAmenities = Boolean(property.amenities && property.amenities.length > 0);
+  const hasDescription = Boolean(property.description && property.description.trim() !== '');
+  const formattedLocation = property.location
+    ? property.city && !property.location.toLowerCase().includes(property.city.toLowerCase())
+      ? `${property.location}, ${property.city}`
+      : property.location
+    : property.city || '';
+
+  const priceFormatted = property.priceDisplay
+    ? property.priceDisplay
+    : property.listingType === 'Rent'
+    ? `₹${property.rent.toLocaleString('en-IN')} /month`
+    : `₹${property.rent.toLocaleString('en-IN')}`;
+
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <View className="flex-1 bg-white" style={{ paddingTop: topInset }}>
-        {/* Top Header Navigation Bar (Back Arrow on Left, Heart + Share on Right, NO Title text) */}
+        {/* Top Header Navigation Bar */}
         <View className="flex-row items-center justify-between px-5 py-3 border-b border-slate-100 bg-white">
           <TouchableOpacity
             onPress={onClose}
@@ -152,29 +186,28 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
             <ArrowLeft size={18} color="#0f172a" />
           </TouchableOpacity>
 
-          {/* Clean center header - No title text as requested */}
           <View className="flex-1" />
 
-          {/* Right Action Icons: Favorite Heart & Share */}
-          <View className="flex-row items-center space-x-2">
-            <TouchableOpacity
-              onPress={() => onToggleFavorite && onToggleFavorite(property.id)}
-              activeOpacity={0.7}
-              className="w-9 h-9 rounded-full bg-slate-100 items-center justify-center mr-2"
-            >
-              <Heart
-                size={18}
-                color={isFavorite ? '#ef4444' : '#0f172a'}
-                fill={isFavorite ? '#ef4444' : 'none'}
-              />
-            </TouchableOpacity>
+          {/* Action Icons */}
+          <View className="flex-row items-center">
+            {onToggleFavorite && (
+              <TouchableOpacity
+                onPress={() => onToggleFavorite(property.id)}
+                activeOpacity={0.7}
+                className="w-9 h-9 rounded-full bg-slate-100 items-center justify-center mr-2"
+              >
+                <Heart
+                  size={18}
+                  color={isFavorite ? '#ef4444' : '#0f172a'}
+                  fill={isFavorite ? '#ef4444' : 'none'}
+                />
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               onPress={() =>
                 Share.share({
-                  message: `Check out ${property.title} in ${property.city} for ₹${property.rent.toLocaleString(
-                    'en-IN'
-                  )}/month on InvestorMart.`,
+                  message: `Check out ${property.title} in ${property.city} for ${priceFormatted} on InvestorMart.`,
                 })
               }
               activeOpacity={0.7}
@@ -187,7 +220,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
 
         {/* Scrollable Page Body */}
         <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
-          {/* Main Photo Gallery Carousel with Left & Right Arrow Overlay Controls */}
+          {/* Main Photo Gallery Carousel */}
           <View className="relative w-full h-72 bg-slate-900">
             <Image
               source={{ uri: allImages[activeImageIndex] || property.imageUrl }}
@@ -195,31 +228,30 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
               resizeMode="cover"
             />
 
-            {/* Left Carousel Arrow */}
+            {/* Carousel Arrows */}
             {allImages.length > 1 && (
-              <TouchableOpacity
-                onPress={handlePrevImage}
-                activeOpacity={0.8}
-                className="absolute left-3 top-1/2 -mt-5 w-10 h-10 rounded-full bg-black/50 items-center justify-center z-10 border border-white/20"
-                accessibilityLabel="Previous photo"
-              >
-                <ChevronLeft size={22} color="#ffffff" />
-              </TouchableOpacity>
+              <>
+                <TouchableOpacity
+                  onPress={handlePrevImage}
+                  activeOpacity={0.8}
+                  className="absolute left-3 top-1/2 -mt-5 w-10 h-10 rounded-full bg-black/50 items-center justify-center z-10 border border-white/20"
+                  accessibilityLabel="Previous photo"
+                >
+                  <ChevronLeft size={22} color="#ffffff" />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={handleNextImage}
+                  activeOpacity={0.8}
+                  className="absolute right-3 top-1/2 -mt-5 w-10 h-10 rounded-full bg-black/50 items-center justify-center z-10 border border-white/20"
+                  accessibilityLabel="Next photo"
+                >
+                  <ChevronRight size={22} color="#ffffff" />
+                </TouchableOpacity>
+              </>
             )}
 
-            {/* Right Carousel Arrow */}
-            {allImages.length > 1 && (
-              <TouchableOpacity
-                onPress={handleNextImage}
-                activeOpacity={0.8}
-                className="absolute right-3 top-1/2 -mt-5 w-10 h-10 rounded-full bg-black/50 items-center justify-center z-10 border border-white/20"
-                accessibilityLabel="Next photo"
-              >
-                <ChevronRight size={22} color="#ffffff" />
-              </TouchableOpacity>
-            )}
-
-            {/* Watch Video Tour Button */}
+            {/* Video Tour Button */}
             {property.hasVideo && (
               <TouchableOpacity
                 onPress={handleVideoTour}
@@ -231,12 +263,14 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
               </TouchableOpacity>
             )}
 
-            {/* Photo Index Counter Badge */}
-            <View className="absolute bottom-3 left-3 bg-black/60 px-3 py-1 rounded-full">
-              <Text className="text-white text-xs font-semibold">
-                {activeImageIndex + 1} / {allImages.length}
-              </Text>
-            </View>
+            {/* Photo Counter Badge */}
+            {allImages.length > 0 && (
+              <View className="absolute bottom-3 left-3 bg-black/60 px-3 py-1 rounded-full">
+                <Text className="text-white text-xs font-semibold">
+                  {activeImageIndex + 1} / {allImages.length}
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* Thumbnail Strip */}
@@ -262,196 +296,214 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
 
           {/* Property Details Body */}
           <View className="p-5">
+            {/* Badges Row */}
+            <View className="flex-row items-center flex-wrap gap-1.5 mb-2.5">
+              {property.listingType && (
+                <View className="bg-slate-950 px-2.5 py-1 rounded-full">
+                  <Text className="text-[10px] font-bold text-white">
+                    {property.listingType === 'Rent' ? 'For Rent' : 'For Sale'}
+                  </Text>
+                </View>
+              )}
+              {property.type && (
+                <View className="bg-slate-100 px-2.5 py-1 rounded-full">
+                  <Text className="text-[10px] font-bold text-slate-700">{property.type}</Text>
+                </View>
+              )}
+              {property.reference && (
+                <View className="bg-slate-100 px-2.5 py-1 rounded-full">
+                  <Text className="text-[10px] font-semibold text-slate-500">Ref: {property.reference}</Text>
+                </View>
+              )}
+            </View>
+
             {/* Title */}
             <Text className="text-xl font-bold text-slate-900 leading-snug mb-2">
               {property.title}
             </Text>
 
+            {/* Price Row */}
+            <View className="mb-4">
+              <Text className="text-2xl font-black text-slate-950">
+                {priceFormatted}
+              </Text>
+            </View>
+
             {/* Location & Address Badge */}
-            <View className="flex-row items-start mb-5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70">
-              <MapPin size={17} color="#0f172a" className="mt-0.5" />
-              <View className="ml-2.5 flex-1">
-                <Text className="text-xs font-bold text-slate-900">
-                  {property.location}, {property.city}
-                </Text>
-                <Text className="text-[11px] text-slate-500 mt-0.5 leading-normal">
-                  {property.address}
-                </Text>
-              </View>
-            </View>
-
-            {/* Specifications Grid */}
-            <Text className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">
-              Property Specifications
-            </Text>
-            <View className="flex-row flex-wrap justify-between mb-5">
-              <View className="w-[48%] bg-slate-50 p-3.5 rounded-2xl border border-slate-100 mb-2.5 flex-row items-center">
-                <BedDouble size={20} color="#0f172a" />
-                <View className="ml-2.5">
-                  <Text className="text-[10px] font-medium text-slate-500">Bedrooms</Text>
-                  <Text className="text-sm font-bold text-slate-800">{property.bhk} BHK</Text>
-                </View>
-              </View>
-
-              <View className="w-[48%] bg-slate-50 p-3.5 rounded-2xl border border-slate-100 mb-2.5 flex-row items-center">
-                <Maximize size={20} color="#0f172a" />
-                <View className="ml-2.5">
-                  <Text className="text-[10px] font-medium text-slate-500">Area</Text>
-                  <Text className="text-sm font-bold text-slate-800">{property.areaSqft} sq.ft</Text>
-                </View>
-              </View>
-
-              <View className="w-[48%] bg-slate-50 p-3.5 rounded-2xl border border-slate-100 flex-row items-center">
-                <Layers size={20} color="#0f172a" />
-                <View className="ml-2.5">
-                  <Text className="text-[10px] font-medium text-slate-500">Furnishing</Text>
-                  <Text className="text-sm font-bold text-slate-800">{property.furnishing}</Text>
-                </View>
-              </View>
-
-              <View className="w-[48%] bg-slate-50 p-3.5 rounded-2xl border border-slate-100 flex-row items-center">
-                <Calendar size={20} color="#0f172a" />
-                <View className="ml-2.5">
-                  <Text className="text-[10px] font-medium text-slate-500">Deposit</Text>
-                  <Text className="text-sm font-bold text-slate-800">
-                    ₹{property.deposit.toLocaleString('en-IN')}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Description */}
-            <Text className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">
-              About this Property
-            </Text>
-            <Text className="text-sm text-slate-600 leading-relaxed mb-6">
-              {property.description}
-            </Text>
-
-            {/* Amenities Grid */}
-            <Text className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">
-              Amenities ({property.amenities.length})
-            </Text>
-            <View className="flex-row flex-wrap mb-6">
-              {property.amenities.map((amenity, idx) => (
-                <View
-                  key={idx}
-                  className="flex-row items-center bg-slate-50 border border-slate-200/80 px-3.5 py-2 rounded-full mr-2 mb-2"
-                >
-                  <CheckCircle2 size={14} color="#10b981" />
-                  <Text className="text-xs font-semibold text-slate-700 ml-1.5">{amenity}</Text>
-                </View>
-              ))}
-            </View>
-
-            {/* Builder Card (Matching User's Specs & Mockup) */}
-            <Text className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">
-              Builder / Owner Info
-            </Text>
-            <View className="bg-slate-50 p-4 rounded-3xl border border-slate-200/80 mb-6">
-              {/* Logo on Left, Name on Right (Clickable to open Builder Profile) */}
-              <TouchableOpacity
-                onPress={() => setShowBuilderProfile(true)}
-                activeOpacity={0.8}
-                className="flex-row items-center mb-3"
-              >
-                <View className="w-12 h-12 rounded-full bg-slate-950 items-center justify-center shadow-xs">
-                  <Building size={22} color="#f59e0b" />
-                </View>
-                <View className="ml-3 flex-1">
-                  <View className="flex-row items-center">
-                    <Text className="text-base font-bold text-slate-900" numberOfLines={1}>
-                      {property.builderName}
+            {formattedLocation || property.address ? (
+              <View className="flex-row items-start mb-5 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70">
+                <MapPin size={17} color="#0f172a" className="mt-0.5" />
+                <View className="ml-2.5 flex-1">
+                  {formattedLocation ? (
+                    <Text className="text-xs font-bold text-slate-900">
+                      {formattedLocation}
                     </Text>
-                    {property.builderVerified && (
-                      <ShieldCheck size={16} color="#10b981" className="ml-1.5" />
-                    )}
-                  </View>
-                  <Text className="text-xs text-slate-500">Verified Builder Partner</Text>
+                  ) : null}
+                  {property.address && property.address !== formattedLocation ? (
+                    <Text className="text-[11px] text-slate-500 mt-0.5 leading-normal">
+                      {property.address}
+                    </Text>
+                  ) : null}
                 </View>
-              </TouchableOpacity>
+              </View>
+            ) : null}
 
-              {/* 3 Lines About Builder with "... Read More v" Dropdown link */}
-              <View className="mb-3">
-                <Text numberOfLines={3} className="text-xs text-slate-600 leading-relaxed font-normal">
-                  {currentBuilderProfile.aboutText}
+            {/* Specifications Grid: ONLY rendered if at least 1 spec is present */}
+            {specsList.length > 0 && (
+              <View className="mb-5">
+                <Text className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">
+                  Property Specifications
                 </Text>
-
-                <TouchableOpacity
-                  onPress={() => setShowBuilderProfile(true)}
-                  activeOpacity={0.7}
-                  className="flex-row items-center mt-1 py-0.5"
-                >
-                  <Text className="text-xs font-bold text-slate-900 mr-1">Read More</Text>
-                  <ChevronDown size={14} color="#0f172a" />
-                </TouchableOpacity>
+                <View className="flex-row flex-wrap justify-between">
+                  {specsList.map(({ key, label, value, Icon }) => (
+                    <View
+                      key={key}
+                      className="w-[48%] bg-slate-50 p-3.5 rounded-2xl border border-slate-100 mb-2.5 flex-row items-center"
+                    >
+                      <Icon size={20} color="#0f172a" />
+                      <View className="ml-2.5 flex-1">
+                        <Text className="text-[10px] font-medium text-slate-500">{label}</Text>
+                        <Text className="text-sm font-bold text-slate-800" numberOfLines={1}>{value}</Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
               </View>
+            )}
 
-              {/* 2 Action Buttons (Message on Left in Black, Call Now on Right in White with border) */}
-              <View className="flex-row items-center pt-3 border-t border-slate-200/80">
-                {/* Message Button (Solid Dark Black Pill) */}
-                <TouchableOpacity
-                  onPress={handleWhatsApp}
-                  activeOpacity={0.88}
-                  className="flex-1 bg-slate-950 py-3 px-4 rounded-full flex-row items-center justify-center shadow-2xs mr-2 active:opacity-90"
-                >
-                  <MessageSquare size={15} color="#ffffff" />
-                  <Text className="text-xs font-bold text-white ml-2">Message</Text>
-                </TouchableOpacity>
-
-                {/* Call Now Button (Light White Pill with Border) */}
-                <TouchableOpacity
-                  onPress={handleCall}
-                  activeOpacity={0.8}
-                  className="flex-1 bg-white border border-slate-300 py-3 px-4 rounded-full flex-row items-center justify-center active:bg-slate-50 ml-1"
-                >
-                  <Phone size={15} color="#0f172a" />
-                  <Text className="text-xs font-bold text-slate-900 ml-2">Call Now</Text>
-                </TouchableOpacity>
+            {/* Description: ONLY rendered if present in SQL */}
+            {hasDescription && (
+              <View className="mb-6">
+                <Text className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">
+                  About this Property
+                </Text>
+                <Text className="text-sm text-slate-600 leading-relaxed">
+                  {property.description}
+                </Text>
               </View>
-            </View>
+            )}
+
+            {/* Amenities Grid: ONLY rendered if present in SQL */}
+            {hasAmenities && (
+              <View className="mb-6">
+                <Text className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">
+                  Amenities ({property.amenities!.length})
+                </Text>
+                <View className="flex-row flex-wrap">
+                  {property.amenities!.map((amenity, idx) => (
+                    <View
+                      key={idx}
+                      className="flex-row items-center bg-slate-50 border border-slate-200/80 px-3.5 py-2 rounded-full mr-2 mb-2"
+                    >
+                      <CheckCircle2 size={14} color="#10b981" />
+                      <Text className="text-xs font-semibold text-slate-700 ml-1.5">{amenity}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {/* Builder / Provider Info: ONLY rendered if present in SQL */}
+            {hasBuilder && (
+              <View className="mb-6">
+                <Text className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">
+                  Provider / Builder Info
+                </Text>
+                <View className="bg-slate-50 p-4 rounded-3xl border border-slate-200/80">
+                  <TouchableOpacity
+                    onPress={() => setShowBuilderProfile(true)}
+                    activeOpacity={0.8}
+                    className="flex-row items-center mb-3"
+                  >
+                    <View className="w-12 h-12 rounded-full bg-slate-950 items-center justify-center shadow-xs">
+                      <Building size={22} color="#f59e0b" />
+                    </View>
+                    <View className="ml-3 flex-1">
+                      <View className="flex-row items-center">
+                        <Text className="text-base font-bold text-slate-900" numberOfLines={1}>
+                          {property.builderName}
+                        </Text>
+                        {property.builderVerified && (
+                          <ShieldCheck size={16} color="#10b981" className="ml-1.5" />
+                        )}
+                      </View>
+                      <Text className="text-xs text-slate-500">
+                        {property.builderVerified ? 'Verified Builder Partner' : 'Property Provider'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  {/* Provider Action Buttons: Only if phone is available */}
+                  {property.builderPhone ? (
+                    <View className="flex-row items-center pt-3 border-t border-slate-200/80">
+                      <TouchableOpacity
+                        onPress={handleWhatsApp}
+                        activeOpacity={0.88}
+                        className="flex-1 bg-slate-950 py-3 px-4 rounded-full flex-row items-center justify-center mr-2 active:opacity-90"
+                      >
+                        <MessageSquare size={15} color="#ffffff" />
+                        <Text className="text-xs font-bold text-white ml-2">Message</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        onPress={handleCall}
+                        activeOpacity={0.8}
+                        className="flex-1 bg-white border border-slate-300 py-3 px-4 rounded-full flex-row items-center justify-center active:bg-slate-50 ml-1"
+                      >
+                        <Phone size={15} color="#0f172a" />
+                        <Text className="text-xs font-bold text-slate-900 ml-2">Call Now</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            )}
           </View>
         </ScrollView>
 
-        {/* Sticky Bottom Footer Action Bar (Flush to Screen Bottom) */}
+        {/* Sticky Bottom Footer Action Bar */}
         <View
           style={{ paddingBottom: bottomInset }}
-          className="pt-3 px-5 bg-white border-t border-slate-100 shadow-2xl flex-row items-center justify-between space-x-3"
+          className="pt-3 px-5 bg-white border-t border-slate-100 shadow-2xl flex-row items-center justify-between"
         >
-          {/* Call Now Button */}
-          <TouchableOpacity
-            onPress={handleCall}
-            activeOpacity={0.8}
-            className="flex-1 bg-white border border-slate-300 py-3.5 px-4 rounded-full flex-row items-center justify-center shadow-2xs active:bg-slate-50 mr-2"
-          >
-            <Phone size={16} color="#0f172a" />
-            <Text className="text-sm font-bold text-slate-900 ml-2">Call Now</Text>
-          </TouchableOpacity>
+          {property.builderPhone ? (
+            <TouchableOpacity
+              onPress={handleCall}
+              activeOpacity={0.8}
+              className="flex-1 bg-white border border-slate-300 py-3.5 px-4 rounded-full flex-row items-center justify-center shadow-2xs active:bg-slate-50 mr-2"
+            >
+              <Phone size={16} color="#0f172a" />
+              <Text className="text-sm font-bold text-slate-950 ml-2">Call</Text>
+            </TouchableOpacity>
+          ) : null}
 
-          {/* Book / Rent Now Button */}
           <TouchableOpacity
             onPress={() => onApplyRent(property)}
             activeOpacity={0.88}
             className="flex-1 bg-slate-950 py-3.5 px-4 rounded-full flex-row items-center justify-center shadow-md active:opacity-90 ml-1"
           >
             <Calendar size={16} color="#ffffff" />
-            <Text className="text-sm font-bold text-white ml-2">Book / Rent Now</Text>
+            <Text className="text-sm font-bold text-white ml-2">
+              {property.listingType === 'Sale' ? 'Enquire / Visit' : 'Book / Rent Now'}
+            </Text>
           </TouchableOpacity>
         </View>
 
         {/* Builder Profile Page Modal */}
-        <BuilderProfileModal
-          visible={showBuilderProfile}
-          onClose={() => setShowBuilderProfile(false)}
-          builderProfile={currentBuilderProfile}
-          builderProperties={builderListings.length > 0 ? builderListings : [property]}
-          onSelectProperty={(prop) => {
-            setShowBuilderProfile(false);
-          }}
-          favoriteIds={isFavorite ? [property.id] : []}
-          onToggleFavorite={onToggleFavorite}
-          onOpenMessages={onOpenMessages}
-        />
+        {hasBuilder && (
+          <BuilderProfileModal
+            visible={showBuilderProfile}
+            onClose={() => setShowBuilderProfile(false)}
+            builderProfile={currentBuilderProfile}
+            builderProperties={builderListings.length > 0 ? builderListings : [property]}
+            onSelectProperty={() => {
+              setShowBuilderProfile(false);
+            }}
+            favoriteIds={isFavorite ? [property.id] : []}
+            onToggleFavorite={onToggleFavorite}
+            onOpenMessages={onOpenMessages}
+          />
+        )}
       </View>
     </Modal>
   );

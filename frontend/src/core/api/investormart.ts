@@ -10,8 +10,9 @@ export interface ApiListing {
   source: 'native' | 'legacy_property';
   source_id: string;
   read_only: boolean;
+  reference?: string | null;
   title: string;
-  provider: { id: string; name: string; phone?: string | null; verified: boolean };
+  provider: { id: string; name: string; phone?: string | null; verified: boolean; type?: string | null };
   type: string;
   listing_type?: string | null;
   bhk?: number | null;
@@ -81,34 +82,35 @@ export function mapAccount(account: StoredSession['account']): User {
 
 export function mapListing(listing: ApiListing): Property {
   const type = listing.type as Property['type'];
-  const furnishing = listing.furnishing as Property['furnishing'];
+  const furnishing = listing.furnishing ? (listing.furnishing as Property['furnishing']) : undefined;
   return {
     id: listing.id,
     source: listing.source,
     sourceId: listing.source_id,
     readOnly: listing.read_only,
+    reference: listing.reference || undefined,
     title: listing.title,
-    builderId: listing.provider.id,
-    builderName: listing.provider.name,
-    builderPhone: listing.provider.phone || '',
-    builderVerified: listing.provider.verified,
+    builderId: listing.provider?.id || '',
+    builderName: listing.provider?.name || '',
+    builderPhone: listing.provider?.phone || '',
+    builderVerified: Boolean(listing.provider?.verified),
     type,
-    listingType: (listing.listing_type === 'Rent' || listing.listing_type === 'Sale') ? listing.listing_type : 'Sale',
-    bhk: listing.bhk || 0,
-    bathrooms: listing.bathrooms || undefined,
+    listingType: (listing.listing_type === 'Rent' || listing.listing_type === 'Sale') ? listing.listing_type : 'Rent',
+    bhk: (listing.bhk != null && listing.bhk > 0) ? listing.bhk : undefined,
+    bathrooms: (listing.bathrooms != null && listing.bathrooms > 0) ? listing.bathrooms : undefined,
     rent: listing.price || 0,
     priceDisplay: listing.price_display || undefined,
-    deposit: listing.deposit || 0,
-    areaSqft: listing.area_sqft || 0,
-    furnishing: furnishing || 'Unfurnished',
+    deposit: (listing.deposit != null && listing.deposit > 0) ? listing.deposit : undefined,
+    areaSqft: (listing.area_sqft != null && listing.area_sqft > 0) ? listing.area_sqft : undefined,
+    furnishing,
     city: listing.city || '',
     location: listing.location || '',
-    address: listing.address || listing.location || '',
-    description: listing.description || '',
-    amenities: listing.amenities || [],
+    address: listing.address || undefined,
+    description: listing.description || undefined,
+    amenities: Array.isArray(listing.amenities) ? listing.amenities : [],
     imageUrl: listing.image_url || fallbackImage,
     additionalImages: (listing.images || []).filter((image) => image !== listing.image_url),
-    hasVideo: false,
+    hasVideo: Boolean(listing.details && (listing.details['has_video'] || listing.details['video_url'])),
     status: listing.status as Property['status'],
     postedDate: listing.posted_at || '',
     viewsCount: listing.views_count || 0,
