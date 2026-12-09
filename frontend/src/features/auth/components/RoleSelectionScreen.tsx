@@ -19,6 +19,7 @@ import {
   Users,
   TrendingUp,
 } from 'lucide-react-native';
+import { BrandLogo } from '../../../shared/components/BrandLogo';
 
 const userHouseImg = require('../../../../assets/user-role-house.jpg');
 const brokerBuildingImg = require('../../../../assets/broker-role-building.jpg');
@@ -60,21 +61,8 @@ export const RoleSelectionScreen: React.FC<RoleSelectionScreenProps> = ({
             <ArrowLeft size={18} color="#1e293b" />
           </TouchableOpacity>
 
-          {/* InvestorMart Logo & Slogan */}
-          <View className="flex-row items-center">
-            <View className="w-9 h-9 rounded-2xl bg-emerald-500 items-center justify-center shadow-xs mr-2">
-              <Home size={20} color="#ffffff" strokeWidth={2.5} />
-            </View>
-            <View>
-              <View className="flex-row items-center">
-                <Text className="text-xl font-black text-slate-900 tracking-tight">Investor</Text>
-                <Text className="text-xl font-black text-emerald-600 tracking-tight">Mart</Text>
-              </View>
-              <Text className="text-[9px] font-semibold text-slate-500 tracking-wider">
-                Buy • Rent • Invest • Grow
-              </Text>
-            </View>
-          </View>
+          {/* InvestorMart Logo */}
+          <BrandLogo width={146} />
 
           {/* Placeholder for header symmetry */}
           <View className="w-10" />

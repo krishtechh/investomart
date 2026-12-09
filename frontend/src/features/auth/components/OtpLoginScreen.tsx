@@ -15,7 +15,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Home,
   ArrowRight,
   ShieldCheck,
   Building2,
@@ -25,6 +24,7 @@ import {
   CheckCircle2,
   UserCircle,
 } from 'lucide-react-native';
+import { BrandLogo } from '../../../shared/components/BrandLogo';
 import { ApiError } from '../../../core/api/client';
 import { requestOtp, verifyOtp } from '../../../core/api/investormart';
 import type { StoredSession } from '../../../core/auth/session';
@@ -194,20 +194,7 @@ export const OtpLoginScreen: React.FC<OtpLoginScreenProps> = ({
           >
             {/* Brand Header Row */}
             <View className="flex-row items-center justify-between mb-2.5">
-              <View className="flex-row items-center">
-                <View className="w-9 h-9 rounded-2xl bg-emerald-500 items-center justify-center shadow-xs">
-                  <Home size={20} color="#ffffff" strokeWidth={2.5} />
-                </View>
-                <View className="ml-2.5">
-                  <View className="flex-row items-center">
-                    <Text className="text-lg font-black text-slate-900 tracking-tight">Investor</Text>
-                    <Text className="text-lg font-black text-emerald-600 tracking-tight">Mart</Text>
-                  </View>
-                  <Text className="text-[8px] font-semibold text-slate-500 tracking-wider">
-                    Buy • Rent • Invest • Grow
-                  </Text>
-                </View>
-              </View>
+              <BrandLogo width={142} />
 
               <View className="flex-row items-center">
                 {onSkip && !isOtpSent && (

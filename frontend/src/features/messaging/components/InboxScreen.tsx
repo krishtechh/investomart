@@ -11,9 +11,9 @@ import {
 import { ChatConversation, ChatRole } from '../../../types/chat';
 import { UserRole } from '../../../types';
 import { BuilderLogoBadge } from '../../../shared/components/BuilderLogoBadge';
+import { BrandLogo } from '../../../shared/components/BrandLogo';
 import {
   Menu,
-  Home,
   Bell,
   Search,
   SlidersHorizontal,
@@ -115,15 +115,8 @@ export const InboxScreen: React.FC<InboxScreenProps> = ({
           <Menu size={22} color="#0F172A" />
         </TouchableOpacity>
 
-        {/* Center: InvestoMart Logo & Name */}
-        <View className="flex-row items-center">
-          <View className="w-7 h-7 rounded-lg bg-emerald-600 items-center justify-center mr-1.5 shadow-xs">
-            <Home size={15} color="#FFFFFF" strokeWidth={2.4} />
-          </View>
-          <Text className="text-lg font-black text-slate-900 tracking-tight">
-            Investo<Text className="text-emerald-700">Mart</Text>
-          </Text>
-        </View>
+        {/* Center: InvestorMart Logo */}
+        <BrandLogo width={120} />
 
         {/* Right: Notification Bell & Profile Avatar / Builder Logo */}
         <View className="flex-row items-center">

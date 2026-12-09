@@ -13,8 +13,8 @@ import {
   UserCheck,
   TrendingUp,
   ArrowRight,
-  Home,
 } from 'lucide-react-native';
+import { BrandLogo } from '../../../shared/components/BrandLogo';
 
 const landingBg = require('../../../../assets/landing-villa.jpg');
 
@@ -46,20 +46,9 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
       <View className="flex-1 justify-between" style={{ paddingTop: topInset }}>
         {/* Upper Area: Brand Bar & Hero Text directly over photo sky */}
         <View>
-          {/* Top Header Bar: Brand Logo & Name */}
+          {/* Top Header Bar: Brand Logo */}
           <View className="px-6 py-2 flex-row items-center">
-            <View className="w-10 h-10 rounded-2xl bg-emerald-500 items-center justify-center shadow-xs">
-              <Home size={22} color="#ffffff" strokeWidth={2.5} />
-            </View>
-            <View className="ml-2.5">
-              <View className="flex-row items-center">
-                <Text className="text-xl font-extrabold text-slate-900 tracking-tight">Investor</Text>
-                <Text className="text-xl font-extrabold text-emerald-600 tracking-tight">Mart</Text>
-              </View>
-              <Text className="text-[9px] font-semibold text-slate-500 tracking-wider">
-                Buy • Rent • Invest • Grow
-              </Text>
-            </View>
+            <BrandLogo width={160} />
           </View>
 
           {/* Main Headline & Description */}

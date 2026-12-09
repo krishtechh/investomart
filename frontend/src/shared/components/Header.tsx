@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { User } from '../../types';
-import { Building, ArrowLeftRight, UserCircle } from 'lucide-react-native';
+import { ArrowLeftRight, UserCircle } from 'lucide-react-native';
+import { BrandLogo } from './BrandLogo';
 
 interface HeaderProps {
   currentUser: User | null;
@@ -16,17 +17,7 @@ export const Header: React.FC<HeaderProps> = ({ currentUser, onOpenAuth, onToggl
     <View className="bg-white px-5 pt-3 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
       {/* Brand & Logo */}
       <View className="flex-row items-center">
-        <View className="w-9 h-9 rounded-xl bg-blue-600 items-center justify-center shadow-xs">
-          <Building size={20} color="#ffffff" />
-        </View>
-        <View className="ml-2.5">
-          <View className="flex-row items-center">
-            <Text className="text-base font-black text-slate-900 tracking-tight">
-              Investor<Text className="text-blue-600">Mart</Text>
-            </Text>
-          </View>
-          <Text className="text-[10px] font-medium text-slate-400 -mt-0.5">Real Estate & Rentals</Text>
-        </View>
+        <BrandLogo width={132} />
       </View>
 
       {/* Role Switcher & Auth Pill */}

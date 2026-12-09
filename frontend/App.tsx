@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { BrandLogo } from './src/shared/components/BrandLogo';
 
 import { User, Property, Inquiry, FilterState } from './src/types';
 import { clearSession, readSession, saveSession, StoredSession } from './src/core/auth/session';
@@ -58,6 +59,7 @@ const defaultFilters: FilterState = {
 const guestUser: User = { id: 'guest', name: 'Guest', email: '', phone: '', role: 'customer' };
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
   // Onboarding stages: 'landing' -> 'otp' -> 'role_select' -> 'authenticated'
   const [onboardingStage, setOnboardingStage] = useState<'landing' | 'otp' | 'role_select' | 'authenticated'>('landing');
 
@@ -108,18 +110,24 @@ export default function App() {
 
   useEffect(() => {
     void (async () => {
-      const existingSession = await readSession();
-      if (existingSession) {
-        setSession(existingSession);
-        setCurrentUser(mapAccount(existingSession.account));
-        if (existingSession.account.requires_role_selection) {
-          setOnboardingStage('role_select');
+      const minSplashWait = new Promise((resolve) => setTimeout(resolve, 1200));
+      try {
+        const existingSession = await readSession();
+        if (existingSession) {
+          setSession(existingSession);
+          setCurrentUser(mapAccount(existingSession.account));
+          if (existingSession.account.requires_role_selection) {
+            setOnboardingStage('role_select');
+          } else {
+            setOnboardingStage('authenticated');
+            await loadAuthenticatedData(existingSession);
+          }
         } else {
-          setOnboardingStage('authenticated');
-          await loadAuthenticatedData(existingSession);
+          await loadPublicListings();
         }
-      } else {
-        await loadPublicListings();
+      } finally {
+        await minSplashWait;
+        setShowSplash(false);
       }
     })();
   }, [loadAuthenticatedData, loadPublicListings]);
@@ -354,6 +362,17 @@ export default function App() {
       }
     }
   };
+
+  if (showSplash) {
+    return (
+      <SafeAreaProvider>
+        <View className="flex-1 bg-white items-center justify-center px-8">
+          <StatusBar style="dark" />
+          <BrandLogo width={260} />
+        </View>
+      </SafeAreaProvider>
+    );
+  }
 
   if (onboardingStage === 'landing') {
     return (
