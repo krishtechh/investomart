@@ -19,6 +19,7 @@ class Account extends Authenticatable
         return [
             'profile' => 'array',
             'phone_verified_at' => 'datetime',
+            'location_prompted_at' => 'datetime',
             'is_active' => 'boolean',
         ];
     }

@@ -33,6 +33,12 @@
     "plugins": [
       "expo-secure-store",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow InvestorMart to access your location to show properties in your city."
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Allow InvestorMart to access photos so you can add property images.",

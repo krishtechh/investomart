@@ -25,6 +25,7 @@ interface InquiriesScreenProps {
   properties?: Property[];
   onSelectProperty?: (property: Property) => void;
   onMarkContacted?: (id: string) => void;
+  onOpenChat?: (inquiry: Inquiry) => void;
   onOpenMenu?: () => void;
   onOpenNotifications?: () => void;
 }
@@ -36,6 +37,7 @@ export const InquiriesScreen: React.FC<InquiriesScreenProps> = ({
   properties = [],
   onSelectProperty,
   onMarkContacted,
+  onOpenChat,
   onOpenMenu,
   onOpenNotifications,
 }) => {
@@ -73,6 +75,11 @@ export const InquiriesScreen: React.FC<InquiriesScreenProps> = ({
   };
 
   const handleMessage = (inquiry: Inquiry) => {
+    if (onOpenChat) {
+      onOpenChat(inquiry);
+      return;
+    }
+
     Alert.alert(
       'Message Customer',
       `Send WhatsApp message to ${inquiry.customerName} regarding "${inquiry.propertyTitle}"?`,
@@ -318,7 +325,7 @@ export const InquiriesScreen: React.FC<InquiriesScreenProps> = ({
                   </View>
                 </TouchableOpacity>
 
-                {/* Follow-up actions. This opens device apps; there is no in-app chat. */}
+                {/* Follow-up actions */}
                 <View className="flex-row items-center">
                   {/* Phone Button */}
                   <TouchableOpacity
@@ -329,7 +336,7 @@ export const InquiriesScreen: React.FC<InquiriesScreenProps> = ({
                     <Phone size={17} color="#1E293B" />
                   </TouchableOpacity>
 
-                  {/* WhatsApp follow-up Button */}
+                  {/* Direct message button */}
                   <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={() => handleMessage(inq)}

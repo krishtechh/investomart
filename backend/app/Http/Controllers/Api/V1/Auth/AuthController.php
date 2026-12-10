@@ -143,6 +143,8 @@ class AuthController extends ApiController
         $validated = $request->validate([
             'name' => ['nullable', 'string', 'max:120'], 'email' => ['nullable', 'email:rfc', 'max:160'],
             'company_name' => ['nullable', 'string', 'max:160'], 'avatar_url' => ['nullable', 'url', 'max:2048'],
+            'preferred_city' => ['nullable', 'string', 'max:120'],
+            'location_prompted' => ['nullable', 'boolean'],
             'role' => ['nullable', Rule::in(['client', 'builder', 'owner', 'broker'])],
             'profile' => ['nullable', 'array'],
         ]);
@@ -152,6 +154,11 @@ class AuthController extends ApiController
         }
         if (isset($validated['role'])) {
             $validated['provider_type'] = $validated['role'] === 'client' ? null : $validated['role'];
+        }
+        $locationPrompted = (bool) ($validated['location_prompted'] ?? false);
+        unset($validated['location_prompted']);
+        if (($locationPrompted || array_key_exists('preferred_city', $validated)) && $account->location_prompted_at === null) {
+            $account->location_prompted_at = now();
         }
         $account->fill($validated)->save();
         $account = $provisioner->syncLegacyAccount($account);
@@ -174,6 +181,8 @@ class AuthController extends ApiController
             'country_code' => $account->country_code, 'name' => $account->name, 'email' => $account->email,
             'role' => $account->role, 'provider_type' => $account->provider_type,
             'company_name' => $account->company_name, 'avatar_url' => $account->avatar_url,
+            'preferred_city' => $account->preferred_city,
+            'location_prompted' => $account->location_prompted_at !== null || filled($account->preferred_city),
             'profile' => $account->profile ?? [], 'is_admin' => $account->isAdmin(),
             // This transient flag is set only when a mobile number did not
             // already exist in the legacy user table. It lets the mobile app

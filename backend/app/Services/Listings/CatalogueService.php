@@ -148,7 +148,7 @@ class CatalogueService
             $query->whereRaw('COALESCE(NULLIF(CAST(p.por_inr AS DECIMAL(14,2)), 0), CAST(p.avg_price AS DECIMAL(14,2))) <= ?', [$request->input('max_price')]);
         }
 
-        return $query->orderByDesc('p.time');
+        return $query->orderByRaw('COALESCE(p.add_time, p.time) DESC')->orderByDesc('p.pro_id');
     }
 
     private function applyNativeFilters(\Illuminate\Database\Eloquent\Builder $query, Request $request): void

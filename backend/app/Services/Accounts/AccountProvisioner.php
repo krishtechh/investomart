@@ -49,6 +49,8 @@ class AccountProvisioner
         $role = $localTestRole ?? $this->mobileRole($legacy?->user_type);
         $isAdmin = in_array($phone, config('investormart.admin_mobile_numbers', []), true);
 
+        $legacyCity = trim((string) ($legacy?->City ?? ''));
+
         $account = Account::query()->create([
             'legacy_user_id' => $legacy?->id,
             'country_code' => $legacy?->country_code ?: $countryCode,
@@ -56,6 +58,7 @@ class AccountProvisioner
             'name' => $legacy?->name,
             'email' => $legacy?->email,
             'company_name' => $legacy?->company_name,
+            'preferred_city' => $legacyCity !== '' ? $legacyCity : null,
             'role' => $isAdmin ? 'admin' : $role,
             'provider_type' => $isAdmin || $role === 'client' ? null : $role,
             'is_active' => $this->legacyIsActive($legacy),
@@ -79,6 +82,10 @@ class AccountProvisioner
             : $this->legacyAccountById((int) $account->legacy_user_id);
 
         $profile = $account->profile ?? [];
+        $cityToSync = ($account->preferred_city && strcasecmp($account->preferred_city, 'All Cities') !== 0)
+            ? $account->preferred_city
+            : ($profile['city'] ?? ($legacy?->City ?? null));
+
         $payload = [
             'mobile_number' => $account->phone,
             'country_code' => $account->country_code,
@@ -86,7 +93,7 @@ class AccountProvisioner
             'email' => $account->email,
             'company_name' => $account->company_name,
             'Address' => $profile['address'] ?? null,
-            'City' => $profile['city'] ?? null,
+            'City' => $cityToSync,
             'user_type' => $this->legacyRole($account, $legacy),
             'status' => $account->is_active ? 1 : 0,
             'updated_at' => now(),

@@ -1,14 +1,23 @@
 import './global.css';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { BrandLogo } from './src/shared/components/BrandLogo';
 
 import { User, Property, Inquiry, FilterState } from './src/types';
-import { clearSession, readSession, saveSession, StoredSession } from './src/core/auth/session';
+import {
+  clearSession,
+  readLocationPreference,
+  readSession,
+  saveLocationPreference,
+  saveSession,
+  StoredSession,
+} from './src/core/auth/session';
+import { detectCurrentCity } from './src/core/location/currentCity';
 import {
   createProviderListing,
+  fetchCities,
   fetchFavorites,
   fetchListings,
   fetchProviderDashboard,
@@ -35,6 +44,7 @@ import { BuilderPropertiesScreen } from './src/features/broker/components/Builde
 import { InquiriesScreen } from './src/features/broker/components/InquiriesScreen';
 import { GovtResourcesScreen } from './src/features/resources/components/GovtResourcesScreen';
 import { ProfileScreen } from './src/features/profile/components/ProfileScreen';
+import { MessagesScreen } from './src/features/messaging/components/MessagesScreen';
 import { LandingScreen } from './src/features/onboarding/components/LandingScreen';
 import { OtpLoginScreen, type SignupDetails } from './src/features/auth/components/OtpLoginScreen';
 import { RoleSelectionScreen } from './src/features/auth/components/RoleSelectionScreen';
@@ -81,8 +91,82 @@ export default function App() {
   const [bookingProperty, setBookingProperty] = useState<Property | null>(null);
 
   const [filters, setFilters] = useState<FilterState>(defaultFilters);
+  const [cities, setCities] = useState<string[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [adminPanelVisible, setAdminPanelVisible] = useState(false);
+  const [builderActiveChatInquiry, setBuilderActiveChatInquiry] = useState<Inquiry | null>(null);
+  const hasRequestedInitialLocation = useRef(false);
+
+  useEffect(() => {
+    void fetchCities()
+      .then(setCities)
+      .catch(() => {
+        // LocationPickerModal can retry on open if initial fetch fails.
+      });
+  }, []);
+
+  const persistLocationChoice = useCallback(async (city: string, prompted = true) => {
+    await saveLocationPreference({ city, prompted });
+    if (!session) return;
+    try {
+      const account = await updateMyProfile(session.accessToken, {
+        preferred_city: city,
+        location_prompted: prompted,
+      });
+      const updatedSession = { ...session, account };
+      await saveSession(updatedSession);
+      setSession(updatedSession);
+    } catch {
+      // Local preference is already saved; DB will sync on next update.
+    }
+  }, [session]);
+
+  const handleUpdateFilters = useCallback((nextFilters: FilterState) => {
+    setFilters(nextFilters);
+    if (nextFilters.city !== filters.city) {
+      void persistLocationChoice(nextFilters.city || 'All Cities', true);
+    }
+  }, [filters.city, persistLocationChoice]);
+
+  useEffect(() => {
+    if (
+      showSplash ||
+      onboardingStage !== 'authenticated' ||
+      currentUser.role !== 'customer' ||
+      activeCustomerTab !== 'home' ||
+      hasRequestedInitialLocation.current
+    ) {
+      return;
+    }
+    hasRequestedInitialLocation.current = true;
+    void (async () => {
+      const localPref = await readLocationPreference();
+      const dbPrompted = Boolean(
+        session?.account.location_prompted || session?.account.preferred_city,
+      );
+
+      if (dbPrompted) {
+        const savedCity = session?.account.preferred_city || localPref?.city || 'All Cities';
+        setFilters((prev) => ({ ...prev, city: savedCity }));
+        await saveLocationPreference({ city: savedCity, prompted: true });
+        return;
+      }
+
+      if (localPref?.prompted) {
+        const savedCity = localPref.city || 'All Cities';
+        setFilters((prev) => ({ ...prev, city: savedCity }));
+        if (session) {
+          void persistLocationChoice(savedCity, true);
+        }
+        return;
+      }
+
+      const detectedCity = await detectCurrentCity(cities);
+      const resolvedCity = detectedCity || 'All Cities';
+      setFilters((prev) => ({ ...prev, city: resolvedCity }));
+      await persistLocationChoice(resolvedCity, true);
+    })();
+  }, [showSplash, onboardingStage, currentUser.role, activeCustomerTab, cities, session, persistLocationChoice]);
 
   const loadPublicListings = useCallback(async () => {
     try {
@@ -110,7 +194,6 @@ export default function App() {
 
   useEffect(() => {
     void (async () => {
-      const minSplashWait = new Promise((resolve) => setTimeout(resolve, 1200));
       try {
         const existingSession = await readSession();
         if (existingSession) {
@@ -120,13 +203,12 @@ export default function App() {
             setOnboardingStage('role_select');
           } else {
             setOnboardingStage('authenticated');
-            await loadAuthenticatedData(existingSession);
+            void loadAuthenticatedData(existingSession);
           }
         } else {
-          await loadPublicListings();
+          void loadPublicListings();
         }
       } finally {
-        await minSplashWait;
         setShowSplash(false);
       }
     })();
@@ -254,11 +336,12 @@ export default function App() {
               onSelectProperty={(prop) => setDetailProperty(prop)}
               onOpenFilter={() => setFilterModalVisible(true)}
               filters={filters}
-              onUpdateFilters={setFilters}
-              onClearFilters={() => setFilters(defaultFilters)}
+              onUpdateFilters={handleUpdateFilters}
+              onClearFilters={() => handleUpdateFilters(defaultFilters)}
               favoriteIds={favoriteIds}
               onToggleFavorite={handleFavorite}
               onSeeAll={() => setActiveCustomerTab('explore')}
+              cities={cities}
             />
           );
         case 'explore':
@@ -268,12 +351,13 @@ export default function App() {
               onSelectProperty={(prop) => setDetailProperty(prop)}
               onOpenFilter={() => setFilterModalVisible(true)}
               filters={filters}
-              onUpdateFilters={setFilters}
-              onClearFilters={() => setFilters(defaultFilters)}
+              onUpdateFilters={handleUpdateFilters}
+              onClearFilters={() => handleUpdateFilters(defaultFilters)}
               favoriteIds={favoriteIds}
               onToggleFavorite={handleFavorite}
               onGoBack={() => setActiveCustomerTab('home')}
               mode="results"
+              cities={cities}
             />
           );
         case 'favorites':
@@ -289,6 +373,14 @@ export default function App() {
               onToggleFavorite={handleFavorite}
               onGoBack={() => setActiveCustomerTab('home')}
               mode="saved"
+            />
+          );
+        case 'messages':
+          return (
+            <MessagesScreen
+              userRole="customer"
+              properties={properties}
+              onSelectProperty={(property) => setDetailProperty(property)}
             />
           );
         case 'profile':
@@ -333,12 +425,24 @@ export default function App() {
             />
           );
         case 'inquiries':
+          if (builderActiveChatInquiry) {
+            return (
+              <MessagesScreen
+                userRole="builder"
+                initialInquiry={builderActiveChatInquiry}
+                properties={properties}
+                onSelectProperty={(property) => setDetailProperty(property)}
+                onExitChat={() => setBuilderActiveChatInquiry(null)}
+              />
+            );
+          }
           return (
             <InquiriesScreen
               inquiries={inquiries}
               properties={properties}
               onSelectProperty={(prop) => setDetailProperty(prop)}
               onMarkContacted={handleMarkContacted}
+              onOpenChat={(inquiry) => setBuilderActiveChatInquiry(inquiry)}
             />
           );
         case 'profile':
@@ -506,7 +610,10 @@ export default function App() {
             setDetailProperty(null);
             setBookingProperty(prop);
           }}
-          onOpenMessages={() => undefined}
+          onOpenMessages={() => {
+            setDetailProperty(null);
+            setActiveCustomerTab('messages');
+          }}
           onRecordContact={handleContact}
           isFavorite={detailProperty ? favoriteIds.includes(detailProperty.id) : false}
           onToggleFavorite={handleFavorite}
@@ -526,9 +633,10 @@ export default function App() {
           visible={filterModalVisible}
           onClose={() => setFilterModalVisible(false)}
           filters={filters}
-          onApplyFilters={setFilters}
-          onResetFilters={() => setFilters(defaultFilters)}
+          onApplyFilters={handleUpdateFilters}
+          onResetFilters={() => handleUpdateFilters(defaultFilters)}
           allProperties={properties}
+          cities={cities}
         />
 
         {/* Builder Add Property Modal */}

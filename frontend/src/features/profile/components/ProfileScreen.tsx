@@ -16,6 +16,7 @@ import {
 } from 'lucide-react-native';
 
 import { User, Property } from '../../../types';
+import { BuilderProfileView } from '../../broker/components/BuilderProfileView';
 
 interface ProfileScreenProps {
   currentUser: User;
@@ -152,6 +153,61 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       </ScrollView>
     );
   }
+
+  // Restore the detailed provider profile from the earlier app experience,
+  // while continuing to populate it from the authenticated account and live
+  // listing data.
+  return (
+    <ScrollView className="flex-1 bg-white" showsVerticalScrollIndicator={false}>
+      <View className="px-5 py-3 flex-row items-center justify-between border-b border-slate-100 bg-white">
+        <View className="w-9 h-9" />
+        <Text className="text-base font-bold text-slate-900 tracking-tight">Builder Profile</Text>
+        <TouchableOpacity
+          onPress={onOpenAuth}
+          activeOpacity={0.7}
+          className="w-9 h-9 rounded-full bg-slate-100 items-center justify-center"
+        >
+          <Settings size={18} color="#0f172a" />
+        </TouchableOpacity>
+      </View>
+
+      <BuilderProfileView
+        builderProfile={{
+          name: currentUser.companyName || currentUser.name || 'InvestorMart Provider',
+          email: currentUser.email,
+          phone: currentUser.phone,
+        }}
+        builderProperties={properties}
+        onSelectProperty={onSelectProperty}
+        favoriteIds={favoriteIds}
+        onToggleFavorite={onToggleFavorite}
+        isOwnerView
+        bottomActions={(
+          <View className="pt-4 border-t border-slate-100 mt-2 mb-8 space-y-3">
+            <TouchableOpacity
+              onPress={onOpenAdmin}
+              activeOpacity={0.85}
+              className="w-full border border-slate-300 bg-white py-3.5 rounded-full flex-row items-center justify-center"
+            >
+              <Settings size={16} color="#0f172a" />
+              <Text className="ml-2 text-sm font-bold text-slate-900">Admin Panel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => Alert.alert('Sign out', 'Sign out of this session?', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Sign out', style: 'destructive', onPress: onLogout },
+              ])}
+              activeOpacity={0.8}
+              className="w-full border border-red-200 bg-red-50 py-3.5 rounded-full flex-row items-center justify-center mt-2.5"
+            >
+              <LogOut size={16} color="#dc2626" />
+              <Text className="ml-2 text-sm font-bold text-red-600">Sign Out</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      />
+    </ScrollView>
+  );
 
   const activeProperties = properties.filter((property) => property.status === 'ACTIVE').length;
   const deactivatedProperties = properties.filter((property) => property.status === 'PAUSED' || property.status === 'ARCHIVED').length;

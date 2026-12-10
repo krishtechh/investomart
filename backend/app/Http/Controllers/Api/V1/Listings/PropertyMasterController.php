@@ -16,7 +16,12 @@ class PropertyMasterController extends ApiController
 
     public function cities(): JsonResponse
     {
-        return $this->success(['cities' => DB::table('city')->select('id', 'city')->orderBy('city')->get()]);
+        return $this->success(['cities' => DB::table('city')
+            ->where('status', 1)
+            ->whereNotNull('city')
+            ->select('id', 'city')
+            ->orderBy('city')
+            ->get()]);
     }
 
     public function localities(Request $request, int $cityId): JsonResponse

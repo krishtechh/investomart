@@ -68,7 +68,20 @@ export const OtpLoginScreen: React.FC<OtpLoginScreenProps> = ({
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [focusedOtpIndex, setFocusedOtpIndex] = useState<number | null>(null);
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const otpInputs = useRef<Array<TextInputInstance | null>>([]);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setIsKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setIsKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOtpSent) return undefined;
@@ -92,7 +105,15 @@ export const OtpLoginScreen: React.FC<OtpLoginScreenProps> = ({
   };
 
   const updateOtpDigit = (index: number, value: string) => {
-    const digits = value.replace(/\D/g, '').slice(0, 6 - index);
+    const rawDigits = value.replace(/\D/g, '');
+    if (rawDigits.length >= 6) {
+      const sixDigits = rawDigits.slice(0, 6).split('');
+      setOtpCode(sixDigits);
+      otpInputs.current[5]?.focus();
+      return;
+    }
+
+    const digits = rawDigits.slice(0, 6 - index);
     const next = [...otpCode];
     digits.split('').forEach((digit, offset) => { next[index + offset] = digit; });
     if (digits === '') next[index] = '';
@@ -235,15 +256,17 @@ export const OtpLoginScreen: React.FC<OtpLoginScreenProps> = ({
             </Text>
           </View>
 
-          {/* Overlay Text on Middle Villa Image */}
-          <View className="absolute bottom-5 left-6 right-6">
-            <Text className="text-2xl font-black text-white leading-tight drop-shadow-md">
-              Discover{'\n'}Better{'\n'}Properties
-            </Text>
-            <Text className="text-xs text-white/90 font-medium mt-1 leading-snug drop-shadow-sm">
-              Homes. Commercial Spaces.{'\n'}Verified Builders. All in one app.
-            </Text>
-          </View>
+          {/* Overlay Text on Middle Villa Image (hidden when keyboard shrinks hero) */}
+          {!isKeyboardVisible && (
+            <View className="absolute bottom-5 left-6 right-6">
+              <Text className="text-2xl font-black text-white leading-tight drop-shadow-md">
+                Discover{'\n'}Better{'\n'}Properties
+              </Text>
+              <Text className="text-xs text-white/90 font-medium mt-1 leading-snug drop-shadow-sm">
+                Homes. Commercial Spaces.{'\n'}Verified Builders. All in one app.
+              </Text>
+            </View>
+          )}
         </View>
 
       {/* 2. BOTTOM COMPACT WHITE CARD SHEET */}
@@ -389,26 +412,40 @@ export const OtpLoginScreen: React.FC<OtpLoginScreenProps> = ({
             </View>
 
             {/* Six-digit OTP Boxes */}
-            <View className="flex-row justify-between my-3">
-              {[0, 1, 2, 3, 4, 5].map((idx) => (
-                <TextInput
-                  key={idx}
-                  ref={(input) => { otpInputs.current[idx] = input; }}
-                  value={otpCode[idx]}
-                  onChangeText={(value) => updateOtpDigit(idx, value)}
-                  onKeyPress={({ nativeEvent }) => {
-                    if (nativeEvent.key === 'Backspace' && otpCode[idx] === '' && idx > 0) {
-                      otpInputs.current[idx - 1]?.focus();
-                    }
-                  }}
-                  keyboardType="number-pad"
-                  maxLength={1}
-                  selectTextOnFocus
-                  editable={!isSubmitting && !otpExpired}
-                  textContentType={idx === 0 ? "oneTimeCode" : "none"}
-                  className="w-13 h-13 border border-slate-200 rounded-2xl text-center text-lg font-black text-slate-900 bg-slate-50"
-                />
-              ))}
+            <View className="flex-row items-center justify-between my-4 -mx-1">
+              {[0, 1, 2, 3, 4, 5].map((idx) => {
+                const isFocused = focusedOtpIndex === idx;
+                const isFilled = otpCode[idx] !== '';
+                return (
+                  <TextInput
+                    key={idx}
+                    ref={(input) => { otpInputs.current[idx] = input; }}
+                    value={otpCode[idx]}
+                    onChangeText={(value) => updateOtpDigit(idx, value)}
+                    onFocus={() => setFocusedOtpIndex(idx)}
+                    onBlur={() => setFocusedOtpIndex((current) => (current === idx ? null : current))}
+                    onKeyPress={({ nativeEvent }) => {
+                      if (nativeEvent.key === 'Backspace' && otpCode[idx] === '' && idx > 0) {
+                        otpInputs.current[idx - 1]?.focus();
+                      }
+                    }}
+                    keyboardType="number-pad"
+                    maxLength={idx === 0 ? 6 : 1}
+                    selectTextOnFocus
+                    editable={!isSubmitting && !otpExpired}
+                    textContentType={idx === 0 ? 'oneTimeCode' : 'none'}
+                    autoComplete={idx === 0 ? 'sms-otp' : 'off'}
+                    style={{ minWidth: 42, height: 54, borderWidth: 1.5 }}
+                    className={`flex-1 mx-1 rounded-2xl text-center text-xl font-black text-slate-900 ${
+                      isFocused
+                        ? 'border-emerald-600 bg-white'
+                        : isFilled
+                        ? 'border-slate-400 bg-white'
+                        : 'border-slate-300 bg-slate-50'
+                    }`}
+                  />
+                );
+              })}
             </View>
 
             <View className="items-center mb-3">

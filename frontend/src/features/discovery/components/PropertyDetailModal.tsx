@@ -177,7 +177,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
     projectsCount: '',
     citiesCount: '',
     customersCount: '',
-    rating: 4.8,
+    rating: 0,
     aboutText: property.builderOverview || '',
     phone: property.builderPhone || '',
     email: '',

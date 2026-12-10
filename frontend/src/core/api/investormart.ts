@@ -62,6 +62,8 @@ export interface ProfileUpdate {
   email?: string;
   company_name?: string;
   avatar_url?: string;
+  preferred_city?: string | null;
+  location_prompted?: boolean;
   role?: 'client' | 'builder' | 'owner' | 'broker';
   profile?: Record<string, unknown>;
 }
@@ -314,3 +316,21 @@ export async function reviewListing(token: string, property: Property, decision:
 }
 
 export type { ApiEnvelope };
+
+export async function fetchCities(): Promise<string[]> {
+  const response = await apiRequest<{ cities: Array<{ id: number; city: string | null }> }>('property-masters/cities');
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const row of response.data.cities || []) {
+    const name = (row.city || '').trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(name);
+    }
+  }
+
+  return result;
+}

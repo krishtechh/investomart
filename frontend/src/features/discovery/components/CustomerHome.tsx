@@ -3,17 +3,19 @@ import { Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'reac
 import {
   ArrowLeft,
   Bell,
+  Briefcase,
   Building2,
   ChevronDown,
   DoorOpen,
   Heart,
   Home,
+  Layers,
   MapPin,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Store,
   Trees,
-  Warehouse,
   X,
 } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
@@ -34,24 +36,52 @@ interface CustomerHomeProps {
   onGoBack?: () => void;
   onSeeAll?: () => void;
   mode?: 'home' | 'results' | 'saved';
+  cities?: string[];
 }
 
-const CATEGORY_TILES = [
-  { id: 'All', label: 'All', Icon: SlidersHorizontal },
-  { id: 'Apartment', label: 'Apartment', Icon: Building2 },
-  { id: 'Villa', label: 'Villa', Icon: Home },
-  { id: 'Plot', label: 'Plot', Icon: Trees },
-  { id: 'Bungalow', label: 'Floor/House', Icon: Warehouse },
-  { id: 'Commercial', label: 'Commercial', Icon: Building2 },
-  { id: 'Studio Apartment', label: 'Studio', Icon: DoorOpen },
-];
+type IconComponent = React.ComponentType<{ size: number; color: string }>;
 
-const cityImages = [
-  'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=300&q=80',
-  'https://images.unsplash.com/photo-1485871981521-5b1fd3805eee?auto=format&fit=crop&w=300&q=80',
-  'https://images.unsplash.com/photo-1506461883276-594a12b11cf3?auto=format&fit=crop&w=300&q=80',
-  'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=300&q=80',
-];
+function getCategoryIcon(type: string): IconComponent {
+  const lower = type.toLowerCase();
+  if (lower === 'all') return SlidersHorizontal;
+  if (lower.includes('villa')) return Home;
+  if (lower.includes('sco')) return Store;
+  if (lower.includes('plot') || lower.includes('land')) return Trees;
+  if (lower.includes('floor') || lower.includes('house') || lower.includes('bungalow')) return Layers;
+  if (lower.includes('commercial') || lower.includes('office')) return Briefcase;
+  if (lower.includes('studio')) return DoorOpen;
+  return Building2;
+}
+
+function getLocationPhoto(city: string): string {
+  const lower = city.toLowerCase();
+  if (lower === 'all cities') {
+    return 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=400&q=80';
+  }
+  if (lower.includes('greater noida')) {
+    return 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=400&q=80';
+  }
+  if (lower.includes('noida')) {
+    return 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=400&q=80';
+  }
+  if (lower.includes('goa')) {
+    return 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=400&q=80';
+  }
+  if (lower.includes('delhi')) {
+    return 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=400&q=80';
+  }
+  if (lower.includes('gurugram') || lower.includes('gurgaon')) {
+    return 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=400&q=80';
+  }
+  return 'https://images.unsplash.com/photo-1449824913935-59a10b8d2000?auto=format&fit=crop&w=400&q=80';
+}
+
+function parseTimestamp(value?: string): number {
+  if (!value) return 0;
+  const normalized = value.includes('T') ? value : value.replace(' ', 'T');
+  const parsed = Date.parse(normalized);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
 
 export const CustomerHome: React.FC<CustomerHomeProps> = ({
   properties,
@@ -65,6 +95,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   onGoBack,
   onSeeAll,
   mode = 'home',
+  cities,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCity, setSelectedCity] = useState('All Cities');
@@ -72,6 +103,54 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   const [showLocationModal, setShowLocationModal] = useState(false);
   const isSaved = mode === 'saved';
   const isResults = mode === 'results' || isSaved;
+
+  const activeCity = filters.city || selectedCity || 'All Cities';
+  const handleSelectCity = (city: string) => {
+    setSelectedCity(city);
+    if (onUpdateFilters) {
+      onUpdateFilters({ ...filters, city });
+    } else {
+      filters.city = city;
+    }
+  };
+
+  const categoryTiles = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const property of properties) {
+      if (property.status !== 'ACTIVE' || !property.type) continue;
+      const typeName = property.type.trim();
+      if (!typeName) continue;
+      counts.set(typeName, (counts.get(typeName) ?? 0) + 1);
+    }
+
+    const dynamicTypes = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([typeName]) => ({
+        id: typeName,
+        label: typeName,
+        Icon: getCategoryIcon(typeName),
+      }));
+
+    return [{ id: 'All', label: 'All', Icon: SlidersHorizontal }, ...dynamicTypes];
+  }, [properties]);
+
+  const popularLocations = useMemo(() => {
+    const counts = new Map<string, number>();
+    let totalActive = 0;
+    for (const property of properties) {
+      if (property.status !== 'ACTIVE') continue;
+      totalActive += 1;
+      const cityName = (property.city || '').trim();
+      if (!cityName) continue;
+      counts.set(cityName, (counts.get(cityName) ?? 0) + 1);
+    }
+
+    const cityList = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count]) => ({ name, count }));
+
+    return [{ name: 'All Cities', count: totalActive }, ...cityList];
+  }, [properties]);
 
   const visibleProperties = useMemo(
     () =>
@@ -85,7 +164,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         const typeLower = property.type.toLowerCase();
         const matchesType =
           selectedType === 'All' ||
-          property.type === selectedType ||
+          property.type.toLowerCase() === selectedType.toLowerCase() ||
           (selectedType === 'Apartment' && typeLower.includes('apartment')) ||
           (selectedType === 'Villa' && typeLower.includes('villa')) ||
           (selectedType === 'Plot' && (typeLower.includes('plot') || typeLower.includes('land'))) ||
@@ -94,10 +173,10 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           (selectedType === 'Studio Apartment' && typeLower.includes('studio'));
 
         const matchesCityFilter =
-          filters.city === 'All Cities' ||
-          filters.city === 'New Delhi, India' ||
-          !filters.city ||
-          property.city.toLowerCase() === filters.city.toLowerCase();
+          activeCity === 'All Cities' ||
+          activeCity === 'New Delhi, India' ||
+          !activeCity ||
+          property.city.toLowerCase() === activeCity.toLowerCase();
 
         const filterTypeLower = filters.propertyType.toLowerCase();
         const matchesFilterModalType =
@@ -113,7 +192,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         return (
           property.status === 'ACTIVE' &&
           matchesSearch &&
-          (selectedCity === 'All Cities' || property.city.toLowerCase() === selectedCity.toLowerCase()) &&
           matchesType &&
           matchesCityFilter &&
           matchesFilterModalType &&
@@ -131,7 +209,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           (!isSaved || favoriteIds.includes(property.id))
         );
       }),
-    [favoriteIds, filters, isSaved, properties, searchQuery, selectedCity, selectedType]
+    [activeCity, favoriteIds, filters, isSaved, properties, searchQuery, selectedType]
   );
 
   const resetAll = () => {
@@ -167,6 +245,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     </View>
   );
 
+  const sortedVisibleProperties = useMemo(() => {
+    return [...visibleProperties].sort((a, b) => parseTimestamp(b.postedDate) - parseTimestamp(a.postedDate));
+  }, [visibleProperties]);
+
+  const recommendedProperties = useMemo(() => {
+    return sortedVisibleProperties.slice(0, 10);
+  }, [sortedVisibleProperties]);
+
   // Explore Results Mode View
   if (isResults) {
     return (
@@ -193,17 +279,17 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           {/* Search Input Bar with Filter Button Trigger */}
           {searchBox}
 
-          {/* Horizontal Category Cards matching Mockup */}
+          {/* Horizontal Category Cards matching real DB property types */}
           {!isSaved && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-3.5 -mx-1 px-1">
-              {CATEGORY_TILES.map(({ id, label, Icon }) => {
+              {categoryTiles.map(({ id, label, Icon }) => {
                 const isSelected = selectedType === id;
                 return (
                   <TouchableOpacity
                     key={id}
                     onPress={() => setSelectedType(id)}
                     activeOpacity={0.8}
-                    className={`w-20 h-16 rounded-2xl items-center justify-center mr-2.5 border ${
+                    className={`min-w-[84px] px-3.5 h-16 rounded-2xl items-center justify-center mr-2.5 border ${
                       isSelected
                         ? 'bg-slate-950 border-slate-950 shadow-xs'
                         : 'bg-slate-100/70 border-slate-200/30'
@@ -211,7 +297,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   >
                     <Icon size={18} color={isSelected ? '#ffffff' : '#1e293b'} />
                     <Text
-                      className={`text-xs font-semibold mt-1 ${
+                      className={`text-[11px] font-semibold mt-1 ${
                         isSelected ? 'text-white' : 'text-slate-800'
                       }`}
                     >
@@ -228,11 +314,11 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         <View className="px-5 pt-4">
           <View className="mb-3">
             <Text className="text-sm font-bold text-slate-900">
-              {visibleProperties.length} {visibleProperties.length === 1 ? 'Property' : 'Properties'} Found
+              {sortedVisibleProperties.length} {sortedVisibleProperties.length === 1 ? 'Property' : 'Properties'} Found
             </Text>
           </View>
 
-          {visibleProperties.map((property) => (
+          {sortedVisibleProperties.map((property) => (
             <PropertyCard
               key={property.id}
               property={property}
@@ -259,7 +345,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     );
   }
 
-  const featured = visibleProperties.slice(0, 3);
   return (
     <ScrollView className="flex-1 bg-white" showsVerticalScrollIndicator={false}>
       <View className="px-5 pt-4">
@@ -270,7 +355,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             <View className="flex-row items-center mt-0.5">
               <MapPin size={16} color="#111827" fill="#111827" />
               <Text className="text-sm font-bold text-slate-950 ml-1 mr-1">
-                {filters.city || 'New Delhi, India'}
+                {activeCity}
               </Text>
               <ChevronDown size={16} color="#111827" />
             </View>
@@ -285,15 +370,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         <LocationPickerModal
           visible={showLocationModal}
           onClose={() => setShowLocationModal(false)}
-          selectedCity={filters.city || 'New Delhi, India'}
-          onSelectCity={(city) => {
-            setSelectedCity(city);
-            if (onUpdateFilters) {
-              onUpdateFilters({ ...filters, city });
-            } else {
-              filters.city = city;
-            }
-          }}
+          selectedCity={activeCity}
+          onSelectCity={handleSelectCity}
+          cities={cities}
         />
 
         {/* Hero Arch Section (Fully Blended into White Background as shown in Mockup) */}
@@ -340,22 +419,22 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
         {/* Category Horizontal Quick Filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-4">
-          {CATEGORY_TILES.map(({ id, label, Icon }) => {
+          {categoryTiles.map(({ id, label, Icon }) => {
             const isSelected = selectedType === id;
             return (
               <TouchableOpacity
                 key={id}
                 onPress={() => setSelectedType(id)}
                 activeOpacity={0.8}
-                className={`w-20 h-16 mr-2 rounded-2xl items-center justify-center border ${
+                className={`min-w-[84px] px-3.5 h-16 mr-2 rounded-2xl items-center justify-center border ${
                   isSelected
                     ? 'bg-slate-950 border-slate-950'
                     : 'bg-slate-50 border-slate-200'
                 }`}
               >
-                <Icon size={20} color={isSelected ? '#ffffff' : '#111827'} />
+                <Icon size={19} color={isSelected ? '#ffffff' : '#111827'} />
                 <Text
-                  className={`text-[10px] mt-1 font-bold ${
+                  className={`text-[11px] mt-1 font-bold ${
                     isSelected ? 'text-white' : 'text-slate-700'
                   }`}
                 >
@@ -367,7 +446,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         </ScrollView>
       </View>
 
-      {/* Recommended Properties */}
+      {/* Recommended Properties (Top 10 by date added) */}
       <View className="mt-6">
         <View className="px-5 flex-row justify-between items-center mb-3">
           <Text className="text-lg font-bold text-slate-950">Recommended Properties</Text>
@@ -377,43 +456,109 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             </TouchableOpacity>
           )}
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
-          {visibleProperties.map((property) => (
-            <PropertyCard
-              key={property.id}
-              property={property}
-              variant="grid"
-              onPress={() => onSelectProperty(property)}
-              isFavorite={favoriteIds.includes(property.id)}
-              onFavoriteToggle={() => onToggleFavorite(property.id)}
-            />
-          ))}
-        </ScrollView>
+        {recommendedProperties.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
+            {recommendedProperties.map((property) => (
+              <PropertyCard
+                key={property.id}
+                property={property}
+                variant="grid"
+                onPress={() => onSelectProperty(property)}
+                isFavorite={favoriteIds.includes(property.id)}
+                onFavoriteToggle={() => onToggleFavorite(property.id)}
+              />
+            ))}
+          </ScrollView>
+        ) : (
+          <View className="mx-5 bg-slate-50 border border-slate-100 rounded-2xl p-5 items-center">
+            <Text className="text-sm font-bold text-slate-900">
+              No properties found in {activeCity}
+            </Text>
+            <TouchableOpacity
+              onPress={() => handleSelectCity('All Cities')}
+              activeOpacity={0.8}
+              className="mt-3 bg-slate-950 px-4 py-2 rounded-full"
+            >
+              <Text className="text-xs font-bold text-white">Show All Cities</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
-      {/* Popular Locations */}
+      {/* Popular Locations (real location photos acting as filters) */}
       <View className="mt-6">
         <View className="px-5 flex-row justify-between items-center mb-3">
           <Text className="text-lg font-bold text-slate-950">Popular Locations</Text>
           <Sparkles size={17} color="#111827" />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
-          {['Greater Noida', 'Noida', 'Goa', 'All Cities'].map((city, index) => (
-            <TouchableOpacity
-              key={city}
-              onPress={() => setSelectedCity(city)}
-              className={`relative w-24 h-24 mr-2 overflow-hidden rounded-2xl bg-slate-200 ${
-                selectedCity === city ? 'border-2 border-slate-950' : ''
-              }`}
-            >
-              <Image source={{ uri: cityImages[index] }} className="w-full h-full" resizeMode="cover" />
-              <View className="absolute inset-x-0 bottom-0 px-2 py-2 bg-black/45">
-                <Text className="text-xs font-bold text-white" numberOfLines={1}>{city}</Text>
-              </View>
-            </TouchableOpacity>
-          ))}
+          {popularLocations.map(({ name, count }) => {
+            const isSelected = activeCity.toLowerCase() === name.toLowerCase();
+            return (
+              <TouchableOpacity
+                key={name}
+                onPress={() => handleSelectCity(isSelected && name !== 'All Cities' ? 'All Cities' : name)}
+                activeOpacity={0.85}
+                className={`relative w-28 h-28 mr-2.5 overflow-hidden rounded-2xl bg-slate-200 ${
+                  isSelected ? 'border-2 border-slate-950' : 'border border-slate-200/70'
+                }`}
+              >
+                <Image
+                  source={{ uri: getLocationPhoto(name) }}
+                  className="w-full h-full"
+                  resizeMode="cover"
+                />
+                <View className="absolute inset-x-0 bottom-0 px-2.5 py-2 bg-black/55">
+                  <Text className="text-xs font-bold text-white" numberOfLines={1}>
+                    {name}
+                  </Text>
+                  <Text className="text-[10px] text-white/80" numberOfLines={1}>
+                    {count} {count === 1 ? 'listing' : 'listings'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       </View>
+
+      {/* All Properties Section */}
+      <View className="mt-7 px-5">
+        <View className="flex-row justify-between items-center mb-3">
+          <Text className="text-lg font-bold text-slate-950">All Properties</Text>
+          <Text className="text-xs font-semibold text-slate-500">
+            {sortedVisibleProperties.length}{' '}
+            {sortedVisibleProperties.length === 1 ? 'Property' : 'Properties'}
+          </Text>
+        </View>
+
+        {sortedVisibleProperties.length > 0 ? (
+          sortedVisibleProperties.map((property) => (
+            <PropertyCard
+              key={property.id}
+              property={property}
+              variant="list"
+              onPress={() => onSelectProperty(property)}
+              isFavorite={favoriteIds.includes(property.id)}
+              onFavoriteToggle={() => onToggleFavorite(property.id)}
+            />
+          ))
+        ) : (
+          <View className="bg-slate-50 border border-slate-100 rounded-2xl p-6 items-center">
+            <Text className="text-sm font-bold text-slate-900">
+              No properties found in {activeCity}
+            </Text>
+            <TouchableOpacity
+              onPress={resetAll}
+              activeOpacity={0.8}
+              className="mt-3 bg-slate-950 px-5 py-2.5 rounded-full"
+            >
+              <Text className="text-xs font-bold text-white">Reset Filters</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+
       <View className="h-8" />
     </ScrollView>
   );

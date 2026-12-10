@@ -135,7 +135,7 @@ class ListingPresenter
             'approval_status' => $this->legacyApprovalStatus($property),
             'provider_status' => in_array(($property->mobile_status ?? null), ['paused', 'archived'], true) ? $property->mobile_status : 'active',
             'capacity_status' => 'legacy',
-            'posted_at' => $property->time ?? $property->add_time ?? null,
+            'posted_at' => $this->firstNonEmpty($property->add_time ?? null, $property->time ?? null),
             'views_count' => (int) ($property->pageview ?? 0),
             'inquiries_count' => 0,
             'details' => $details,

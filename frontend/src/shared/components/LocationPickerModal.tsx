@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -12,13 +12,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Search, MapPin, Navigation, Check, X, Building2 } from 'lucide-react-native';
-import { indianCities } from '../../mock/data';
+import { fetchCities } from '../../core/api/investormart';
+import { detectCurrentCity } from '../../core/location/currentCity';
 
 interface LocationPickerModalProps {
   visible: boolean;
   onClose: () => void;
   selectedCity: string;
   onSelectCity: (city: string) => void;
+  cities?: string[];
 }
 
 export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
@@ -26,79 +28,80 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
   onClose,
   selectedCity,
   onSelectCity,
+  cities: providedCities,
 }) => {
   const insets = useSafeAreaInsets();
   const [searchQuery, setSearchQuery] = useState('');
+  const [dbCities, setDbCities] = useState<string[]>(providedCities || []);
+  const [isLoadingCities, setIsLoadingCities] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (providedCities && providedCities.length > 0) {
+      setDbCities(providedCities);
+    }
+  }, [providedCities]);
+
+  useEffect(() => {
+    if (!visible || (providedCities && providedCities.length > 0)) {
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingCities(true);
+    void fetchCities()
+      .then((list) => {
+        if (!cancelled) {
+          setDbCities(list);
+        }
+      })
+      .catch(() => {
+        // Keep existing list on temporary network failure
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoadingCities(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, providedCities]);
+
+  const allOptions = useMemo(() => {
+    const withoutAll = dbCities.filter((city) => city.toLowerCase() !== 'all cities');
+    return ['All Cities', ...withoutAll];
+  }, [dbCities]);
+
   const filteredCities = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    if (!query) return indianCities;
-    return indianCities.filter((city) => city.toLowerCase().includes(query));
-  }, [searchQuery]);
+    if (!query) return allOptions;
+    return allOptions.filter((city) => city.toLowerCase().includes(query));
+  }, [allOptions, searchQuery]);
 
-  const handleUseCurrentLocation = () => {
+  const handleUseCurrentLocation = async () => {
     setIsLocating(true);
-    setStatusMessage('Requesting GPS location access...');
+    setStatusMessage('Requesting location access...');
 
-    // Try standard Geolocation API if available, else simulate instant location detection
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setIsLocating(false);
-          // Reverse geocode or pick matching city based on coordinates
-          const lat = position.coords.latitude;
-          const lon = position.coords.longitude;
+    const detected = await detectCurrentCity(dbCities);
+    setIsLocating(false);
 
-          let detectedCity = 'New Delhi, India';
-          if (lat > 18 && lat < 20 && lon > 72 && lon < 73) {
-            detectedCity = 'Mumbai';
-          } else if (lat > 12 && lat < 14 && lon > 77 && lon < 78) {
-            detectedCity = 'Bangalore';
-          } else if (lat > 17 && lat < 18 && lon > 78 && lon < 79) {
-            detectedCity = 'Hyderabad';
-          } else if (lat > 18.4 && lat < 18.7 && lon > 73.7 && lon < 74) {
-            detectedCity = 'Pune';
-          } else if (lat > 28.4 && lat < 28.6 && lon > 76.9 && lon < 77.2) {
-            detectedCity = 'Gurugram';
-          } else if (lat > 28.4 && lat < 28.7 && lon > 77.3 && lon < 77.5) {
-            detectedCity = 'Noida';
-          }
-
-          setStatusMessage(`Located: ${detectedCity}`);
-          setTimeout(() => {
-            onSelectCity(detectedCity);
-            setStatusMessage(null);
-            onClose();
-          }, 600);
-        },
-        (error) => {
-          console.log('Location error:', error);
-          // Fallback if permission denied or error
-          setIsLocating(false);
-          const fallbackCity = 'New Delhi, India';
-          setStatusMessage(`Location detected: ${fallbackCity}`);
-          setTimeout(() => {
-            onSelectCity(fallbackCity);
-            setStatusMessage(null);
-            onClose();
-          }, 600);
-        },
-        { enableHighAccuracy: true, timeout: 5000 }
-      );
-    } else {
-      // Platform fallback simulation
+    if (detected) {
+      setStatusMessage(`Located: ${detected}`);
       setTimeout(() => {
-        setIsLocating(false);
-        const defaultCity = 'New Delhi, India';
-        setStatusMessage(`Location detected: ${defaultCity}`);
-        setTimeout(() => {
-          onSelectCity(defaultCity);
-          setStatusMessage(null);
-          onClose();
-        }, 600);
-      }, 1000);
+        onSelectCity(detected);
+        setStatusMessage(null);
+        onClose();
+      }, 350);
+    } else {
+      setStatusMessage('Permission not granted — defaulting to All Cities');
+      setTimeout(() => {
+        onSelectCity('All Cities');
+        setStatusMessage(null);
+        onClose();
+      }, 600);
     }
   };
 
@@ -135,7 +138,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Search city, locality or state..."
+              placeholder="Search city..."
               placeholderTextColor="#94a3b8"
               className="flex-1 text-sm font-medium text-slate-900 ml-2.5 p-0"
             />
@@ -148,7 +151,9 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
 
           {/* Use Current Location Button */}
           <TouchableOpacity
-            onPress={handleUseCurrentLocation}
+            onPress={() => {
+              void handleUseCurrentLocation();
+            }}
             disabled={isLocating}
             activeOpacity={0.8}
             className="flex-row items-center bg-blue-50 border border-blue-100 p-3.5 rounded-2xl mb-4 shadow-2xs"
@@ -168,56 +173,61 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             </View>
           </TouchableOpacity>
 
-          <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5 px-1">
+          <Text className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 px-1">
             Available Cities ({filteredCities.length})
           </Text>
 
-          {/* Scrollable City List */}
-          <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
-            {filteredCities.map((city) => {
-              const isSelected = selectedCity === city;
-              return (
-                <TouchableOpacity
-                  key={city}
-                  onPress={() => {
-                    onSelectCity(city);
-                    onClose();
-                  }}
-                  activeOpacity={0.7}
-                  className={`flex-row items-center justify-between py-3.5 px-4 rounded-2xl mb-2 border ${
-                    isSelected
-                      ? 'bg-slate-950 border-slate-950'
-                      : 'bg-slate-50/70 border-slate-100'
-                  }`}
-                >
-                  <View className="flex-row items-center">
-                    <MapPin
-                      size={17}
-                      color={isSelected ? '#ffffff' : '#64748b'}
-                      fill={isSelected ? '#ffffff' : 'none'}
-                    />
-                    <Text
-                      className={`text-sm font-semibold ml-3 ${
-                        isSelected ? 'text-white' : 'text-slate-800'
-                      }`}
-                    >
-                      {city}
-                    </Text>
-                  </View>
+          {/* Scrollable City List (flat rows separated by hairline stroke lines) */}
+          {isLoadingCities && dbCities.length === 0 ? (
+            <View className="py-12 items-center">
+              <ActivityIndicator size="small" color="#0f172a" />
+              <Text className="text-xs text-slate-500 mt-2">Loading cities...</Text>
+            </View>
+          ) : (
+            <ScrollView showsVerticalScrollIndicator={false} className="flex-1">
+              {filteredCities.map((city, index) => {
+                const isSelected = selectedCity.toLowerCase() === city.toLowerCase();
+                const isLast = index === filteredCities.length - 1;
+                return (
+                  <TouchableOpacity
+                    key={city}
+                    onPress={() => {
+                      onSelectCity(city);
+                      onClose();
+                    }}
+                    activeOpacity={0.6}
+                    className={`flex-row items-center justify-between py-3.5 px-1 ${
+                      isLast ? '' : 'border-b border-slate-200'
+                    }`}
+                  >
+                    <View className="flex-row items-center flex-1">
+                      <MapPin
+                        size={17}
+                        color={isSelected ? '#059669' : '#64748b'}
+                      />
+                      <Text
+                        className={`text-sm ml-3 ${
+                          isSelected ? 'font-bold text-emerald-700' : 'font-medium text-slate-800'
+                        }`}
+                      >
+                        {city}
+                      </Text>
+                    </View>
 
-                  {isSelected && <Check size={18} color="#ffffff" />}
-                </TouchableOpacity>
-              );
-            })}
+                    {isSelected && <Check size={18} color="#059669" />}
+                  </TouchableOpacity>
+                );
+              })}
 
-            {filteredCities.length === 0 && (
-              <View className="items-center py-10">
-                <MapPin size={32} color="#94a3b8" />
-                <Text className="text-sm font-semibold text-slate-700 mt-2">No cities found</Text>
-                <Text className="text-xs text-slate-500 mt-1">Try searching for another city name</Text>
-              </View>
-            )}
-          </ScrollView>
+              {filteredCities.length === 0 && (
+                <View className="items-center py-10">
+                  <MapPin size={32} color="#94a3b8" />
+                  <Text className="text-sm font-semibold text-slate-700 mt-2">No cities found</Text>
+                  <Text className="text-xs text-slate-500 mt-1">Try searching for another city name</Text>
+                </View>
+              )}
+            </ScrollView>
+          )}
         </View>
       </View>
     </Modal>
